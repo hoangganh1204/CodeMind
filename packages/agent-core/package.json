@@ -1,0 +1,30 @@
+{
+  "name": "@codemind/agent-core",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint src --ext .ts",
+    "test": "vitest run --passWithNoTests",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.26.0",
+    "@codemind/shared": "workspace:*",
+    "@fastify/cors": "^9.0.0",
+    "@fastify/jwt": "^9.0.0",
+    "@fastify/rate-limit": "^9.0.0",
+    "@octokit/rest": "^20.0.0",
+    "better-sqlite3": "^9.0.0",
+    "fastify": "^5.0.0",
+    "node-cron": "^3.0.0",
+    "pino": "^9.0.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.0",
+    "@types/node": "^22.0.0",
+    "@types/node-cron": "^3.0.0"
+  }
+}

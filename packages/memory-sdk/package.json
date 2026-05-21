@@ -1,0 +1,25 @@
+{
+  "name": "@codemind/memory-sdk",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "lint": "eslint src --ext .ts",
+    "test": "vitest run --passWithNoTests",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@mysten-incubation/memwal": "^0.0.4",
+    "@mysten/walrus": "^1.1.7",
+    "@mysten/sui": "^1.0.0"
+  }
+}

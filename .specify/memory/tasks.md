@@ -15,19 +15,19 @@
 
 **Purpose**: Monorepo scaffolding, all packages buildable, tooling configured
 
-- [ ] T001 Create root config files: `pnpm-workspace.yaml`, root `package.json` with workspace scripts, `.gitignore`
-- [ ] T002 Create `tsconfig.base.json` with TypeScript 5.4+ strict mode, path aliases for all packages
-- [ ] T003 [P] Create `.eslintrc.cjs` with `@typescript-eslint/recommended`, `no-explicit-any`, `naming-convention` rules
-- [ ] T004 [P] Create `.prettierrc` (semi: true, singleQuote: true, trailingComma: 'es5', printWidth: 100)
-- [ ] T005 [P] Create `.env.example` with all env var placeholders per plan.md Environment Variables section
-- [ ] T006 Scaffold `packages/shared/` — `package.json` (@codemind/shared), `tsconfig.json`, `src/` directory structure
-- [ ] T007 [P] Scaffold `packages/memory-sdk/` — `package.json` (@codemind/memory-sdk, `"type": "module"` — required by @mysten/walrus ESM), `tsconfig.json`, `src/` structure
-- [ ] T008 [P] Scaffold `packages/agent-core/` — `package.json` (@codemind/agent-core), `tsconfig.json`, `src/` structure with domain/application/infrastructure/interfaces dirs
-- [ ] T009 [P] Scaffold `packages/mcp-server/` — `package.json` (@codemind/mcp-server, `"type": "module"`), `tsconfig.json` (ES2022, Node16 module resolution)
-- [ ] T010 [P] Scaffold `packages/pr-review-agent/` — `package.json` (@codemind/pr-review-agent), `tsconfig.json`
-- [ ] T011 [P] Scaffold `packages/dashboard/` — Initialize Next.js 14 App Router with TypeScript, install shadcn/ui + Tailwind CSS 3
-- [ ] T012 [P] Scaffold `apps/cli/` — `package.json` (@codemind/cli), `tsconfig.json`, `src/` with commands/ dir
-- [ ] T013 Create `vitest.config.ts` at root, verify `pnpm install && pnpm -r build && pnpm -r lint` all pass
+- [x] T001 Create root config files: `pnpm-workspace.yaml`, root `package.json` with workspace scripts, `.gitignore`
+- [x] T002 Create `tsconfig.base.json` with TypeScript 5.4+ strict mode, path aliases for all packages
+- [x] T003 [P] Create `.eslintrc.cjs` with `@typescript-eslint/recommended`, `no-explicit-any`, `naming-convention` rules
+- [x] T004 [P] Create `.prettierrc` (semi: true, singleQuote: true, trailingComma: 'es5', printWidth: 100)
+- [x] T005 [P] Create `.env.example` with all env var placeholders per plan.md Environment Variables section
+- [x] T006 Scaffold `packages/shared/` — `package.json` (@codemind/shared), `tsconfig.json`, `src/` directory structure
+- [x] T007 [P] Scaffold `packages/memory-sdk/` — `package.json` (@codemind/memory-sdk, `"type": "module"` — required by @mysten/walrus ESM), `tsconfig.json`, `src/` structure
+- [x] T008 [P] Scaffold `packages/agent-core/` — `package.json` (@codemind/agent-core), `tsconfig.json`, `src/` structure with domain/application/infrastructure/interfaces dirs
+- [x] T009 [P] Scaffold `packages/mcp-server/` — `package.json` (@codemind/mcp-server, `"type": "module"`), `tsconfig.json` (ES2022, Node16 module resolution)
+- [x] T010 [P] Scaffold `packages/pr-review-agent/` — `package.json` (@codemind/pr-review-agent), `tsconfig.json`
+- [x] T011 [P] Scaffold `packages/dashboard/` — Initialize Next.js 14 App Router with TypeScript, install shadcn/ui + Tailwind CSS 3
+- [x] T012 [P] Scaffold `apps/cli/` — `package.json` (@codemind/cli), `tsconfig.json`, `src/` with commands/ dir
+- [x] T013 Create `vitest.config.ts` at root, verify `pnpm install && pnpm -r build && pnpm -r lint` all pass
 
 **Checkpoint**: All 7 packages + 1 app compile, lint passes, test runner works (0 tests)
 

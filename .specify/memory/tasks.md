@@ -72,8 +72,8 @@
 
 ### 2C — AI reasoning layer (`packages/agent-core/`)
 
-- [ ] T039 Implement `ClaudeClient` class in `packages/agent-core/src/infrastructure/claude-client.ts`: classify (Haiku), extractKnowledge (Opus), detectConflict (Haiku), checkStaleness (Haiku). All with retry + token usage logging
-- [ ] T040 Write unit tests for ClaudeClient: mock @anthropic-ai/sdk responses for each method
+- [x] T039 Implement `ClaudeClient` class in `packages/agent-core/src/infrastructure/claude-client.ts`: classify (Haiku), extractKnowledge (Opus), detectConflict (Haiku), checkStaleness (Haiku). All with retry + token usage logging
+- [x] T040 Write unit tests for ClaudeClient: mock @anthropic-ai/sdk responses for each method
 
 ### 2D — Authentication + core API setup (`packages/agent-core/`)
 

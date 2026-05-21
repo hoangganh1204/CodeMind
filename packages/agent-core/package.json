@@ -15,7 +15,7 @@
     "@codemind/shared": "workspace:*",
     "@fastify/cors": "^9.0.0",
     "@fastify/jwt": "^9.0.0",
-    "@fastify/rate-limit": "^9.0.0",
+    "@fastify/rate-limit": "^10.0.0",
     "@octokit/rest": "^20.0.0",
     "better-sqlite3": "^9.0.0",
     "fastify": "^5.0.0",

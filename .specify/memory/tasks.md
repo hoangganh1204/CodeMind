@@ -77,10 +77,10 @@
 
 ### 2D — Authentication + core API setup (`packages/agent-core/`)
 
-- [ ] T041 Create Fastify app bootstrap in `packages/agent-core/src/server.ts`: register plugins (@fastify/cors with ALLOWED_ORIGINS, @fastify/rate-limit, @fastify/jwt), env validation via env-schema.ts, Pino logger
-- [ ] T042 Implement SIWS auth in `packages/agent-core/src/interfaces/http/auth-routes.ts`: POST /api/v1/auth/nonce (generate nonce), POST /api/v1/auth/verify (verify Sui signature, issue JWT TTL 24h). Rate limit 10/min/IP
-- [ ] T043 Implement JWT middleware + RBAC guard in `packages/agent-core/src/interfaces/http/middleware.ts`: extract wallet from JWT, check project membership + role
-- [ ] T044 Write unit tests for auth routes + RBAC middleware
+- [x] T041 Create Fastify app bootstrap in `packages/agent-core/src/server.ts`: register plugins (@fastify/cors with ALLOWED_ORIGINS, @fastify/rate-limit, @fastify/jwt), env validation via env-schema.ts, Pino logger
+- [x] T042 Implement SIWS auth in `packages/agent-core/src/interfaces/http/auth-routes.ts`: POST /api/v1/auth/nonce (generate nonce), POST /api/v1/auth/verify (verify Sui signature, issue JWT TTL 24h). Rate limit 10/min/IP
+- [x] T043 Implement JWT middleware + RBAC guard in `packages/agent-core/src/interfaces/http/middleware.ts`: extract wallet from JWT, check project membership + role
+- [x] T044 Write unit tests for auth routes + RBAC middleware
 
 **Checkpoint**: Foundation ready — storage layer, AI reasoning, auth all functional. User story implementation can now begin
 

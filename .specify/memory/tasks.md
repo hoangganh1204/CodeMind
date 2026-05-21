@@ -56,19 +56,19 @@
 
 ### 2B — Storage layer (`packages/memory-sdk/` + `packages/agent-core/`)
 
-- [ ] T024 Define `MemoryStore` interface in `packages/memory-sdk/src/types.ts` with methods: save, recall, verify, restore
-- [ ] T025 Implement `MemwalAdapter` class in `packages/memory-sdk/src/memwal-adapter.ts` — wraps @mysten-incubation/memwal SDK (rememberAndWait, recall, restore). See plan.md Phase 1.1
-- [ ] T026 [P] Implement `FallbackWalrusAdapter` in `packages/memory-sdk/src/fallback-http.ts` — direct Walrus HTTP API (PUT /v1/blobs, GET /v1/blobs/{blobId}) + @mysten/walrus SDK
-- [ ] T027 Create public API in `packages/memory-sdk/src/index.ts` — factory function that selects MemwalAdapter with FallbackWalrusAdapter as failover
-- [ ] T028 Write unit tests for memory-sdk: mock MemWal SDK calls, test save/recall/verify/restore flows, test fallback switching
-- [ ] T029 Create SQL migration `packages/agent-core/src/migrations/20260521_0001__create_projects.sql` per data-model.md schema
-- [ ] T030 [P] Create SQL migration `packages/agent-core/src/migrations/20260521_0002__create_memory_entries.sql` per data-model.md schema
-- [ ] T031 [P] Create SQL migration `packages/agent-core/src/migrations/20260521_0003__create_members.sql` per data-model.md schema
-- [ ] T032 [P] Create SQL migration `packages/agent-core/src/migrations/20260521_0004__create_audit_logs.sql` per data-model.md schema
-- [ ] T032a [P] Create SQL migration `packages/agent-core/src/migrations/20260521_0005__create_agent_configs.sql` per data-model.md schema
-- [ ] T033 Implement migration runner in `SqliteCache.runMigrations()`: read .sql files from migrations dir, track applied in `_migrations` table, apply idempotently on startup
-- [ ] T033a Implement `SqliteCache` class in `packages/agent-core/src/infrastructure/sqlite-cache.ts`: runMigrations, cacheEntry, getEntry, listEntries, searchByTags, updateStatus, getAuditLog, logAction (append-only: no DELETE/UPDATE for audit_logs). Uses better-sqlite3 synchronous API
-- [ ] T034 Write unit tests for SqliteCache using in-memory SQLite (`:memory:`)
+- [x] T024 Define `MemoryStore` interface in `packages/memory-sdk/src/types.ts` with methods: save, recall, verify, restore
+- [x] T025 Implement `MemwalAdapter` class in `packages/memory-sdk/src/memwal-adapter.ts` — wraps @mysten-incubation/memwal SDK (rememberAndWait, recall, restore). See plan.md Phase 1.1
+- [x] T026 [P] Implement `FallbackWalrusAdapter` in `packages/memory-sdk/src/fallback-http.ts` — direct Walrus HTTP API (PUT /v1/blobs, GET /v1/blobs/{blobId}) + @mysten/walrus SDK
+- [x] T027 Create public API in `packages/memory-sdk/src/index.ts` — factory function that selects MemwalAdapter with FallbackWalrusAdapter as failover
+- [x] T028 Write unit tests for memory-sdk: mock MemWal SDK calls, test save/recall/verify/restore flows, test fallback switching
+- [x] T029 Create SQL migration `packages/agent-core/src/migrations/20260521_0001__create_projects.sql` per data-model.md schema
+- [x] T030 [P] Create SQL migration `packages/agent-core/src/migrations/20260521_0002__create_memory_entries.sql` per data-model.md schema
+- [x] T031 [P] Create SQL migration `packages/agent-core/src/migrations/20260521_0003__create_members.sql` per data-model.md schema
+- [x] T032 [P] Create SQL migration `packages/agent-core/src/migrations/20260521_0004__create_audit_logs.sql` per data-model.md schema
+- [x] T032a [P] Create SQL migration `packages/agent-core/src/migrations/20260521_0005__create_agent_configs.sql` per data-model.md schema
+- [x] T033 Implement migration runner in `SqliteCache.runMigrations()`: read .sql files from migrations dir, track applied in `_migrations` table, apply idempotently on startup
+- [x] T033a Implement `SqliteCache` class in `packages/agent-core/src/infrastructure/sqlite-cache.ts`: runMigrations, cacheEntry, getEntry, listEntries, searchByTags, updateStatus, getAuditLog, logAction (append-only: no DELETE/UPDATE for audit_logs). Uses better-sqlite3 synchronous API
+- [x] T034 Write unit tests for SqliteCache using in-memory SQLite (`:memory:`)
 
 ### 2C — AI reasoning layer (`packages/agent-core/`)
 

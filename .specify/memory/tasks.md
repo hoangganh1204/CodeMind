@@ -41,18 +41,18 @@
 
 ### 2A — Shared types + utilities (`packages/shared/`)
 
-- [ ] T014 [P] Define `MemoryEntry`, `MemoryCategory`, `MemoryStatus`, `MemorySource` types in `packages/shared/src/types/memory-entry.ts` per data-model.md
-- [ ] T015 [P] Define `Project`, `AgentConfig`, `VisibilityMode`, `EventSourceConfig` types in `packages/shared/src/types/project.ts`
-- [ ] T016 [P] Define `Member`, `MemberRole` types in `packages/shared/src/types/member.ts`
-- [ ] T017 [P] Define `AuditLogEntry`, `AuditAction` types in `packages/shared/src/types/audit-log.ts`
-- [ ] T018 [P] Define `ApiResponse<T>`, `ApiError` (RFC 7807), `ReviewComment`, `ReviewSeverity` types in `packages/shared/src/types/api-response.ts`
-- [ ] T018a [P] Define `CommitEvent`, `PrEvent`, `AgentEvent` types in `packages/shared/src/types/events.ts`
-- [ ] T019 Define all named constants in `packages/shared/src/constants.ts`: MAX_TITLE_LENGTH=80, MAX_SUMMARY_LENGTH=280, MAX_DETAILS_LENGTH=5000, DEFAULT_CONFIDENCE_THRESHOLD=0.7, MAX_RETRIES=3, BACKOFF_BASE_MS=1000, STALE_THRESHOLD_DAYS=30, TOP_K_SEARCH=5, TOP_K_OVERVIEW=20, MAX_QUEUE_SIZE=1000, AGENT_POLL_INTERVAL_MS=1000
-- [ ] T020 Create Zod validation schemas in `packages/shared/src/validation.ts` for MemoryEntry, Project, Member (input validation at API boundaries)
-- [ ] T020a Create Zod env var schema in `packages/shared/src/env-schema.ts`: fail-fast on missing required keys (ANTHROPIC_API_KEY, JWT_SECRET, MEMWAL_DELEGATE_KEY, MEMWAL_ACCOUNT_ID)
-- [ ] T021 [P] Create Pino logger factory in `packages/shared/src/logger.ts` with redaction paths for private keys, AES keys, wallet signatures
-- [ ] T022 [P] Create utility functions in `packages/shared/src/format.ts`: `truncateAddress(addr: string): string`, `humanReadableBytes(bytes: number): string`
-- [ ] T023 Write unit tests for shared/format.ts and shared/validation.ts in `packages/shared/src/__tests__/`
+- [x] T014 [P] Define `MemoryEntry`, `MemoryCategory`, `MemoryStatus`, `MemorySource` types in `packages/shared/src/types/memory-entry.ts` per data-model.md
+- [x] T015 [P] Define `Project`, `AgentConfig`, `VisibilityMode`, `EventSourceConfig` types in `packages/shared/src/types/project.ts`
+- [x] T016 [P] Define `Member`, `MemberRole` types in `packages/shared/src/types/member.ts`
+- [x] T017 [P] Define `AuditLogEntry`, `AuditAction` types in `packages/shared/src/types/audit-log.ts`
+- [x] T018 [P] Define `ApiResponse<T>`, `ApiError` (RFC 7807), `ReviewComment`, `ReviewSeverity` types in `packages/shared/src/types/api-response.ts`
+- [x] T018a [P] Define `CommitEvent`, `PrEvent`, `AgentEvent` types in `packages/shared/src/types/events.ts`
+- [x] T019 Define all named constants in `packages/shared/src/constants.ts`: MAX_TITLE_LENGTH=80, MAX_SUMMARY_LENGTH=280, MAX_DETAILS_LENGTH=5000, DEFAULT_CONFIDENCE_THRESHOLD=0.7, MAX_RETRIES=3, BACKOFF_BASE_MS=1000, STALE_THRESHOLD_DAYS=30, TOP_K_SEARCH=5, TOP_K_OVERVIEW=20, MAX_QUEUE_SIZE=1000, AGENT_POLL_INTERVAL_MS=1000
+- [x] T020 Create Zod validation schemas in `packages/shared/src/validation.ts` for MemoryEntry, Project, Member (input validation at API boundaries)
+- [x] T020a Create Zod env var schema in `packages/shared/src/env-schema.ts`: fail-fast on missing required keys (ANTHROPIC_API_KEY, JWT_SECRET, MEMWAL_DELEGATE_KEY, MEMWAL_ACCOUNT_ID)
+- [x] T021 [P] Create Pino logger factory in `packages/shared/src/logger.ts` with redaction paths for private keys, AES keys, wallet signatures
+- [x] T022 [P] Create utility functions in `packages/shared/src/format.ts`: `truncateAddress(addr: string): string`, `humanReadableBytes(bytes: number): string`
+- [x] T023 Write unit tests for shared/format.ts and shared/validation.ts in `packages/shared/src/__tests__/`
 
 ### 2B — Storage layer (`packages/memory-sdk/` + `packages/agent-core/`)
 

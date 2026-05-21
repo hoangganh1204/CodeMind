@@ -187,11 +187,11 @@
 
 ### CLI (`apps/cli/`)
 
-- [ ] T087 [P] Implement `codemind init` command in `apps/cli/src/commands/init.ts`: interactive project setup, creates `.codemind/config.json` with project_id + api_url
-- [ ] T088 [P] Implement `codemind save` command in `apps/cli/src/commands/save.ts`: save memory entry with --title, --summary, --category flags, spinner for API call
-- [ ] T089 [P] Implement `codemind search` command in `apps/cli/src/commands/search.ts`: semantic search, display results with title + summary + category badge + confidence
-- [ ] T090 [P] Implement `codemind status` command in `apps/cli/src/commands/status.ts`: show agent status, entry count, last sync time
-- [ ] T091 Create CLI entry point in `apps/cli/src/index.ts`: register all commands with --help flags and usage examples, unified terminal UX per constitution (header "CodeMind", divider, steps, spinners)
+- [x] T087 [P] Implement `codemind init` command in `apps/cli/src/commands/init.ts`: interactive project setup, creates `.codemind/config.json` with project_id + api_url
+- [x] T088 [P] Implement `codemind save` command in `apps/cli/src/commands/save.ts`: save memory entry with --title, --summary, --category flags, spinner for API call
+- [x] T089 [P] Implement `codemind search` command in `apps/cli/src/commands/search.ts`: semantic search, display results with title + summary + category badge + confidence
+- [x] T090 [P] Implement `codemind status` command in `apps/cli/src/commands/status.ts`: show agent status, entry count, last sync time
+- [x] T091 Create CLI entry point in `apps/cli/src/index.ts`: register all commands with --help flags and usage examples, unified terminal UX per constitution (header "CodeMind", divider, steps, spinners)
 
 ### E2E Integration Tests
 

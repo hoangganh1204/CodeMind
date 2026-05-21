@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Logger } from '@codemind/shared';
 import { DEFAULT_CONFIDENCE_THRESHOLD, TOP_K_SEARCH } from '@codemind/shared';
-import type { CommitEvent, MemoryEntry } from '@codemind/shared';
+import type { CommitEvent, PrEvent, MemoryEntry } from '@codemind/shared';
 import type { ClaudeClient } from '../infrastructure/claude-client';
 
 /** Minimal port for the semantic memory store (satisfied by MemwalAdapter). */
@@ -24,6 +24,14 @@ export interface ProcessResult {
   entry: MemoryEntry;
   /** ID of the existing entry this new entry supersedes, if any. */
   supersedes?: string;
+}
+
+export interface PrViolation {
+  severity: 'info' | 'warning' | 'error';
+  file: string;
+  explanation: string;
+  suggestion: string;
+  citation: MemoryEntry;
 }
 
 /**
@@ -119,5 +127,73 @@ export class Reasoner {
     }
 
     return { entry };
+  }
+
+  /**
+   * PR review pipeline: for each file in the diff, search for related conventions
+   * and compare the diff against them. Returns a list of violations.
+   * Reused by ReviewWorker to decouple review logic from Octokit concerns.
+   */
+  async processPrEvent(event: PrEvent, rawDiff: string): Promise<PrViolation[]> {
+    // Extract changed filenames from the diff (simple regex — avoids circular dep on DiffAnalyzer)
+    const filenames = this.extractFilenames(rawDiff);
+    if (filenames.length === 0) return [];
+
+    const violations: PrViolation[] = [];
+
+    for (const filename of filenames) {
+      const query = `conventions for ${filename}`;
+      let recallResult: { results: Array<{ blobId: string; text: string; distance: number }>; total: number };
+      try {
+        recallResult = await this.memoryStore.recall(query, event.project_id, TOP_K_SEARCH);
+      } catch {
+        continue;
+      }
+
+      const conventions: MemoryEntry[] = recallResult.results
+        .map((r) => { try { return JSON.parse(r.text) as MemoryEntry; } catch { return null; } })
+        .filter((e): e is MemoryEntry => e !== null)
+        .filter((e) => e.category === 'convention' || e.category === 'architectural_decision');
+
+      if (conventions.length === 0) continue;
+
+      // Extract per-file diff snippet
+      const fileDiff = this.extractFileDiff(rawDiff, filename);
+
+      let responses: Array<{ violates: boolean; severity: 'info' | 'warning' | 'error'; explanation: string; suggestion: string; conventionId: string }>;
+      try {
+        responses = await this.claude.compareWithConventions(fileDiff, conventions);
+      } catch {
+        continue;
+      }
+
+      for (const r of responses) {
+        if (!r.violates) continue;
+        const citation = conventions.find((e) => e.id === r.conventionId);
+        if (!citation) continue;
+        violations.push({ severity: r.severity, file: filename, explanation: r.explanation, suggestion: r.suggestion, citation });
+      }
+    }
+
+    this.logger.info(
+      { pr: event.pr_number, files: filenames.length, violations: violations.length },
+      'reasoner: processPrEvent complete'
+    );
+
+    return violations;
+  }
+
+  /** Extract unique filenames changed in a unified diff. */
+  private extractFilenames(rawDiff: string): string[] {
+    const matches = [...rawDiff.matchAll(/^\+\+\+ b\/(.+)$/gm)];
+    return [...new Set(matches.map((m) => m[1]).filter(Boolean))];
+  }
+
+  /** Extract the diff section for a single file. */
+  private extractFileDiff(rawDiff: string, filename: string): string {
+    const idx = rawDiff.indexOf(`+++ b/${filename}`);
+    if (idx === -1) return '';
+    const next = rawDiff.indexOf('\ndiff --git ', idx);
+    return rawDiff.slice(idx, next === -1 ? undefined : next).slice(0, 4000);
   }
 }

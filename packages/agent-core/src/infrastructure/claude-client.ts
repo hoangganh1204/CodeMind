@@ -77,6 +77,14 @@ Return ONLY a JSON object (no markdown, no extra text) with this exact shape:
 Stale: fundamental change in code described, pattern no longer exists, file content contradicts the entry's claims.
 Not stale: code still follows the pattern, changes are unrelated, entry remains valid.`;
 
+const VIOLATION_SYSTEM = `You are a code review assistant. Given a unified diff and a list of project conventions/architectural decisions, identify which conventions (if any) are violated.
+
+Return ONLY a JSON array (no markdown, no extra text) with this exact shape:
+[{"violates":bool,"severity":"info|warning|error","explanation":"...","suggestion":"...","conventionId":"..."}]
+
+One object per convention entry provided. severity: error=must fix, warning=should fix, info=suggestion.
+Only set violates=true when there is a clear, specific violation in the diff — not hypothetical or minor style issues.`;
+
 export interface ClaudeClientConfig {
   apiKey?: string;
   maxRetries?: number;
@@ -152,6 +160,34 @@ export class ClaudeClient {
       reasoning: result.reasoning,
       ...(result.supersededId ? { supersededId: result.supersededId } : {}),
     };
+  }
+
+  /** Compare a diff against project conventions, returning per-convention violation results (Haiku). */
+  async compareWithConventions(
+    diff: string,
+    conventions: MemoryEntry[]
+  ): Promise<Array<{
+    violates: boolean;
+    severity: 'info' | 'warning' | 'error';
+    explanation: string;
+    suggestion: string;
+    conventionId: string;
+  }>> {
+    const conventionList = conventions.map((e) => ({
+      id: e.id,
+      title: e.title,
+      summary: e.summary,
+      details: e.details?.slice(0, 500),
+    }));
+    const content = `Diff:\n${diff.slice(0, DIFF_MAX_CHARS)}\n\nConventions:\n${JSON.stringify(conventionList)}`;
+    const response = await this.anthropic.messages.create({
+      model: HAIKU_MODEL,
+      max_tokens: 1024,
+      system: VIOLATION_SYSTEM,
+      messages: [{ role: 'user', content }],
+    });
+    this.logUsage('compareWithConventions', response.usage);
+    return this.parseJson(this.extractText(response));
   }
 
   /** Check if a memory entry has become stale given updated file content (Haiku). */

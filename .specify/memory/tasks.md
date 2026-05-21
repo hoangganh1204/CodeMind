@@ -150,13 +150,13 @@
 
 ### Implementation for User Story 3
 
-- [ ] T073 [US3] Implement `DiffAnalyzer` in `packages/pr-review-agent/src/diff-analyzer.ts`: parse unified diff format, extract changed files + hunks, identify meaningful changes (skip whitespace-only)
-- [ ] T074 [US3] Implement `ViolationDetector` in `packages/pr-review-agent/src/violation-detector.ts`: for each changed file, semantic search memory for related conventions, call Claude to compare diff vs conventions, return violations with severity (info/warning/error)
-- [ ] T075 [US3] Implement `CommentFormatter` in `packages/pr-review-agent/src/comment-formatter.ts`: format PR comments per spec (header "CodeMind Review", severity emoji, violation explanation, citation with memory entry link, suggestion). See plan.md Phase 5.2
-- [ ] T076 [US3] Implement `OctokitClient` in `packages/agent-core/src/infrastructure/octokit-client.ts`: fetchPrDiff (pulls.get with diff media type), postReviewComment (pulls.createReview or issues.createComment), authenticated via PAT
-- [ ] T077 [US3] Implement `ReviewWorker` in `packages/pr-review-agent/src/review-worker.ts`: receive PR event → fetch diff → analyze → detect violations → post comments (if any) → log for false-positive tracking. Zero noise policy: no comment if no violations
-- [ ] T078 [US3] Write unit tests for pr-review-agent: mock Octokit + ClaudeClient + MemoryService, test violation detection, comment formatting, zero-noise path
-- [ ] T079 [US3] Add Reasoner.processPrEvent() method in `packages/agent-core/src/application/reasoner.ts`: fetch diff → search conventions → compare → return violations (reused by ReviewWorker)
+- [x] T073 [US3] Implement `DiffAnalyzer` in `packages/pr-review-agent/src/diff-analyzer.ts`: parse unified diff format, extract changed files + hunks, identify meaningful changes (skip whitespace-only)
+- [x] T074 [US3] Implement `ViolationDetector` in `packages/pr-review-agent/src/violation-detector.ts`: for each changed file, semantic search memory for related conventions, call Claude to compare diff vs conventions, return violations with severity (info/warning/error)
+- [x] T075 [US3] Implement `CommentFormatter` in `packages/pr-review-agent/src/comment-formatter.ts`: format PR comments per spec (header "CodeMind Review", severity emoji, violation explanation, citation with memory entry link, suggestion). See plan.md Phase 5.2
+- [x] T076 [US3] Implement `OctokitClient` in `packages/agent-core/src/infrastructure/octokit-client.ts`: fetchPrDiff (pulls.get with diff media type), postReviewComment (pulls.createReview or issues.createComment), authenticated via PAT
+- [x] T077 [US3] Implement `ReviewWorker` in `packages/pr-review-agent/src/review-worker.ts`: receive PR event → fetch diff → analyze → detect violations → post comments (if any) → log for false-positive tracking. Zero noise policy: no comment if no violations
+- [x] T078 [US3] Write unit tests for pr-review-agent: mock Octokit + ClaudeClient + MemoryService, test violation detection, comment formatting, zero-noise path
+- [x] T079 [US3] Add Reasoner.processPrEvent() method in `packages/agent-core/src/application/reasoner.ts`: fetch diff → search conventions → compare → return violations (reused by ReviewWorker)
 
 **Checkpoint**: User Story 3 is functional — PR webhook triggers review, violations commented with citation
 

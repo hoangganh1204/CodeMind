@@ -195,10 +195,10 @@
 
 ### E2E Integration Tests
 
-- [ ] T092 [US1] E2E test: Solo dev context switching — create project via API → simulate push webhook with architectural decision commit → verify memory entry appears in < 30s → search via MCP → verify result with citation
-- [ ] T093 [US2] E2E test: Teammate onboarding — create project → add member → call project overview → verify top 20 entries returned sorted by importance
-- [ ] T094 [US3] E2E test: PR review — save convention entry → simulate PR webhook with violating diff → verify Review Agent posts comment with correct severity + citation within 60s
-- [ ] T095 [US4] E2E test: Staleness — create entry referencing file → simulate file change → trigger staleness check → verify entry marked needs_review
+- [x] T092 [US1] E2E test: Solo dev context switching — create project via API → simulate push webhook with architectural decision commit → verify memory entry appears in < 30s → search via MCP → verify result with citation
+- [x] T093 [US2] E2E test: Teammate onboarding — create project → add member → call project overview → verify top 20 entries returned sorted by importance
+- [x] T094 [US3] E2E test: PR review — save convention entry → simulate PR webhook with violating diff → verify Review Agent posts comment with correct severity + citation within 60s
+- [x] T095 [US4] E2E test: Staleness — create entry referencing file → simulate file change → trigger staleness check → verify entry marked needs_review
 
 ### Demo Preparation
 

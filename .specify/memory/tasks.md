@@ -124,19 +124,19 @@
 
 ### Implementation for User Story 2
 
-- [ ] T061 [US2] Implement `ProjectService` class in `packages/agent-core/src/application/project-service.ts`: createProject (creator → Owner), addMember, removeMember, changeRole, getProjectMembers, getProjectsForWallet. All with audit logging
-- [ ] T062 [US2] Write unit tests for ProjectService: test role enforcement (Owner-only operations), member lifecycle, audit trail
-- [ ] T063 [US2] Implement project routes in `packages/agent-core/src/interfaces/http/project-routes.ts`: POST create, GET list, GET detail, PATCH update, POST add member, PATCH change role, DELETE remove member. All with RBAC
-- [ ] T064 [US2] Write unit tests for project routes: test RBAC enforcement (Viewer cannot add member, Editor cannot change role), test project creation flow
-- [ ] T065 [US2] Implement dashboard Sui wallet provider in `packages/dashboard/src/lib/sui-provider.tsx`: @mysten/dapp-kit setup, Slush wallet default, testnet config
-- [ ] T066 [US2] Implement dashboard auth flow in `packages/dashboard/src/app/auth/page.tsx`: wallet connect button → sign nonce → POST /api/v1/auth/verify → store JWT in cookie/localStorage → redirect
-- [ ] T067 [US2] Implement API client in `packages/dashboard/src/lib/api-client.ts`: typed fetch wrapper with JWT auth, error handling returning ApiError (RFC 7807)
-- [ ] T068 [US2] Implement dashboard layout in `packages/dashboard/src/app/layout.tsx`: sidebar navigation (projects list, settings), header with wallet info (truncated address), TanStack Query provider
-- [ ] T069 [US2] Implement project list page in `packages/dashboard/src/app/page.tsx`: list user projects with name + member count + entry count, "New Project" button
-- [ ] T069a [US2] Implement new project page in `packages/dashboard/src/app/projects/new/page.tsx`: create project form (name, description, visibility mode), calls POST /api/v1/projects
-- [ ] T070 [US2] Implement project memory page in `packages/dashboard/src/app/projects/[id]/page.tsx`: memory entry list with category/status/tag filters, search bar, entry cards, detail modal with verify button
-- [ ] T071 [US2] Implement members page in `packages/dashboard/src/app/projects/[id]/members/page.tsx`: member list with role badges, invite form (wallet + role), change role, remove member (Owner only)
-- [ ] T072 [P] [US2] Create UI components: `MemoryCard`, `MemoryDetail`, `SearchBar`, `WalletConnect`, `CategoryBadge`, `ConfidenceIndicator` in `packages/dashboard/src/components/`
+- [x] T061 [US2] Implement `ProjectService` class in `packages/agent-core/src/application/project-service.ts`: createProject (creator → Owner), addMember, removeMember, changeRole, getProjectMembers, getProjectsForWallet. All with audit logging
+- [x] T062 [US2] Write unit tests for ProjectService: test role enforcement (Owner-only operations), member lifecycle, audit trail
+- [x] T063 [US2] Implement project routes in `packages/agent-core/src/interfaces/http/project-routes.ts`: POST create, GET list, GET detail, PATCH update, POST add member, PATCH change role, DELETE remove member. All with RBAC
+- [x] T064 [US2] Write unit tests for project routes: test RBAC enforcement (Viewer cannot add member, Editor cannot change role), test project creation flow
+- [x] T065 [US2] Implement dashboard Sui wallet provider in `packages/dashboard/src/lib/sui-provider.tsx`: @mysten/dapp-kit setup, Slush wallet default, testnet config
+- [x] T066 [US2] Implement dashboard auth flow in `packages/dashboard/src/app/auth/page.tsx`: wallet connect button → sign nonce → POST /api/v1/auth/verify → store JWT in cookie/localStorage → redirect
+- [x] T067 [US2] Implement API client in `packages/dashboard/src/lib/api-client.ts`: typed fetch wrapper with JWT auth, error handling returning ApiError (RFC 7807)
+- [x] T068 [US2] Implement dashboard layout in `packages/dashboard/src/app/layout.tsx`: sidebar navigation (projects list, settings), header with wallet info (truncated address), TanStack Query provider
+- [x] T069 [US2] Implement project list page in `packages/dashboard/src/app/page.tsx`: list user projects with name + member count + entry count, "New Project" button
+- [x] T069a [US2] Implement new project page in `packages/dashboard/src/app/projects/new/page.tsx`: create project form (name, description, visibility mode), calls POST /api/v1/projects
+- [x] T070 [US2] Implement project memory page in `packages/dashboard/src/app/projects/[id]/page.tsx`: memory entry list with category/status/tag filters, search bar, entry cards, detail modal with verify button
+- [x] T071 [US2] Implement members page in `packages/dashboard/src/app/projects/[id]/members/page.tsx`: member list with role badges, invite form (wallet + role), change role, remove member (Owner only)
+- [x] T072 [P] [US2] Create UI components: `MemoryCard`, `MemoryDetail`, `SearchBar`, `WalletConnect`, `CategoryBadge`, `ConfidenceIndicator` in `packages/dashboard/src/components/`
 
 **Checkpoint**: User Story 2 is functional — owner invites via dashboard, member queries project overview via MCP or dashboard
 

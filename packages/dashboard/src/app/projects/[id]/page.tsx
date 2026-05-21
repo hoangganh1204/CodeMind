@@ -1,5 +1,5 @@
 'use client';
-// T070: Memory entry list — filters, search, entry cards, detail modal
+// T070+T085: Memory entry list — filters, search, entry cards, detail modal + Stale Memory section
 
 import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
@@ -8,6 +8,7 @@ import { apiClient, type MemoryEntry, type Project } from '@/lib/api-client';
 import { MemoryCard } from '@/components/MemoryCard';
 import { MemoryDetail } from '@/components/MemoryDetail';
 import { SearchBar } from '@/components/SearchBar';
+import { CategoryBadge } from '@/components/CategoryBadge';
 
 const CATEGORIES = ['architecture', 'bug_fix', 'refactor', 'api_contract', 'data_model', 'deployment', 'security'];
 
@@ -15,6 +16,7 @@ export default function ProjectPage() {
   const { id } = useParams<{ id: string }>();
   const [project, setProject] = useState<Project | null>(null);
   const [entries, setEntries] = useState<MemoryEntry[]>([]);
+  const [staleEntries, setStaleEntries] = useState<MemoryEntry[]>([]);
   const [selected, setSelected] = useState<MemoryEntry | null>(null);
   const [category, setCategory] = useState('');
   const [loading, setLoading] = useState(true);
@@ -25,8 +27,12 @@ export default function ProjectPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiClient.listMemory(id, { category: cat, limit: 50 });
+      const [data, stale] = await Promise.all([
+        apiClient.listMemory(id, { category: cat, limit: 50 }),
+        apiClient.listMemory(id, { status: 'needs_review', limit: 20 }),
+      ]);
       setEntries(data);
+      setStaleEntries(stale);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load memory');
     } finally {
@@ -70,12 +76,14 @@ export default function ProjectPage() {
           <Link href="/" className="text-slate-400 hover:text-slate-200 text-sm">← Projects</Link>
           <h1 className="text-xl font-semibold text-slate-100">{project?.name ?? 'Project'}</h1>
         </div>
-        <Link
-          href={`/projects/${id}/members`}
-          className="text-sm text-slate-400 hover:text-slate-200"
-        >
-          Members
-        </Link>
+        <div className="flex gap-4">
+          <Link href={`/projects/${id}/members`} className="text-sm text-slate-400 hover:text-slate-200">
+            Members
+          </Link>
+          <Link href={`/projects/${id}/settings`} className="text-sm text-slate-400 hover:text-slate-200">
+            Settings
+          </Link>
+        </div>
       </div>
 
       <div className="mb-4">
@@ -128,6 +136,30 @@ export default function ProjectPage() {
         </div>
       )}
 
+      {/* ── Stale Memory section (T085) ─────────────────────────────────────── */}
+      {staleEntries.length > 0 && (
+        <div className="mt-10">
+          <h2 className="text-base font-semibold text-yellow-400 mb-3 flex items-center gap-2">
+            <span>⚠</span> Stale Memory ({staleEntries.length})
+          </h2>
+          <p className="text-xs text-slate-400 mb-4">
+            These entries may be outdated. Review and approve or reject each one.
+          </p>
+          <div className="space-y-3">
+            {staleEntries.map((entry) => (
+              <StaleEntryRow
+                key={entry.id}
+                entry={entry}
+                projectId={id}
+                onResolved={(id) =>
+                  setStaleEntries((prev) => prev.filter((e) => e.id !== id))
+                }
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       {selected && (
         <MemoryDetail
           entry={selected}
@@ -135,6 +167,81 @@ export default function ProjectPage() {
           onVerified={handleVerified}
         />
       )}
+    </div>
+  );
+}
+
+// ── StaleEntryRow ────────────────────────────────────────────────────────────
+
+function StaleEntryRow({
+  entry,
+  projectId,
+  onResolved,
+}: {
+  entry: MemoryEntry;
+  projectId: string;
+  onResolved: (id: string) => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function approve() {
+    setBusy(true);
+    setErr(null);
+    try {
+      await apiClient.patchMemory(projectId, entry.id, { status: 'superseded' });
+      onResolved(entry.id);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reject() {
+    setBusy(true);
+    setErr(null);
+    try {
+      await apiClient.patchMemory(projectId, entry.id, {
+        status: 'active',
+        last_verified_at: Date.now(),
+      });
+      onResolved(entry.id);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Failed');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="bg-yellow-950/20 border border-yellow-700/40 rounded-lg px-4 py-3 flex items-start gap-4">
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2 mb-1">
+          <CategoryBadge category={entry.category} />
+          <span className="text-sm font-medium text-slate-100 truncate">{entry.title}</span>
+        </div>
+        <p className="text-xs text-slate-400 line-clamp-2">{entry.summary}</p>
+        {err && <p className="text-xs text-red-400 mt-1">{err}</p>}
+      </div>
+      <div className="flex gap-2 shrink-0">
+        <button
+          onClick={() => void approve()}
+          disabled={busy}
+          title="Mark as superseded (outdated)"
+          className="px-3 py-1.5 text-xs bg-slate-700 hover:bg-slate-600 rounded disabled:opacity-50"
+        >
+          Supersede
+        </button>
+        <button
+          onClick={() => void reject()}
+          disabled={busy}
+          title="Keep active and update verified timestamp"
+          className="px-3 py-1.5 text-xs bg-green-800 hover:bg-green-700 rounded disabled:opacity-50"
+        >
+          Still valid
+        </button>
+      </div>
     </div>
   );
 }

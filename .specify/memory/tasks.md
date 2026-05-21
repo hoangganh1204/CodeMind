@@ -170,12 +170,12 @@
 
 ### Implementation for User Story 4
 
-- [ ] T080 [US4] Implement `StalenessChecker` in `packages/agent-core/src/application/staleness-checker.ts`: query active entries where last_verified_at > 30 days, for each fetch current file content, call ClaudeClient.checkStaleness, if stale → update status to needs_review with reasoning
-- [ ] T081 [US4] Implement stale check job in `packages/agent-core/src/interfaces/jobs/stale-check-job.ts`: node-cron schedule daily 03:00 UTC, calls StalenessChecker.run()
-- [ ] T083 [US4] Write unit tests for StalenessChecker: mock ClaudeClient.checkStaleness, test stale detection, test non-stale skip, test entries without related_files
-- [ ] T084 [US4] Implement settings page in `packages/dashboard/src/app/projects/[id]/settings/page.tsx`: confidence threshold slider, visibility mode toggle, agent start/stop button, webhook URL display, project deletion (Owner only)
-- [ ] T085 [US4] Add "Stale Memory" section to project memory page (`packages/dashboard/src/app/projects/[id]/page.tsx`): highlight needs_review entries, "Approve Update" button (mark old superseded + create new), "Reject" button (keep active, update last_verified_at)
-- [ ] T086 [US4] Implement `AuditTimeline` component in `packages/dashboard/src/components/audit-timeline.tsx`: chronological view of project audit log entries
+- [x] T080 [US4] Implement `StalenessChecker` in `packages/agent-core/src/application/staleness-checker.ts`: query active entries where last_verified_at > 30 days, for each fetch current file content, call ClaudeClient.checkStaleness, if stale → update status to needs_review with reasoning
+- [x] T081 [US4] Implement stale check job in `packages/agent-core/src/interfaces/jobs/stale-check-job.ts`: node-cron schedule daily 03:00 UTC, calls StalenessChecker.run()
+- [x] T083 [US4] Write unit tests for StalenessChecker: mock ClaudeClient.checkStaleness, test stale detection, test non-stale skip, test entries without related_files
+- [x] T084 [US4] Implement settings page in `packages/dashboard/src/app/projects/[id]/settings/page.tsx`: confidence threshold slider, visibility mode toggle, agent start/stop button, webhook URL display, project deletion (Owner only)
+- [x] T085 [US4] Add "Stale Memory" section to project memory page (`packages/dashboard/src/app/projects/[id]/page.tsx`): highlight needs_review entries, "Approve Update" button (mark old superseded + create new), "Reject" button (keep active, update last_verified_at)
+- [x] T086 [US4] Implement `AuditTimeline` component in `packages/dashboard/src/components/audit-timeline.tsx`: chronological view of project audit log entries
 
 **Checkpoint**: User Story 4 is functional — daily job flags stale entries, owner reviews via dashboard
 

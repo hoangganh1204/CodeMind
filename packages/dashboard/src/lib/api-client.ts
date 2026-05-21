@@ -38,6 +38,25 @@ export interface Member {
   created_at: number;
 }
 
+export interface AgentConfig {
+  project_id: string;
+  confidence_threshold: number;
+  observation_status: 'running' | 'stopped';
+  event_sources: unknown[];
+}
+
+export interface AuditLogEntry {
+  id: string;
+  project_id: string;
+  action: string;
+  actor_wallet: string;
+  target_type: string;
+  target_id: string;
+  before_state?: string;
+  after_state?: string;
+  timestamp: number;
+}
+
 export interface MemoryEntry {
   id: string;
   project_id: string;
@@ -219,6 +238,46 @@ export class ApiClient {
       `/api/v1/projects/${projectId}/memory/${entryId}/verify`,
       { method: 'POST' }
     );
+  }
+
+  async patchMemory(
+    projectId: string,
+    entryId: string,
+    body: { status?: string; last_verified_at?: number }
+  ): Promise<MemoryEntry> {
+    return this.request<MemoryEntry>(`/api/v1/projects/${projectId}/memory/${entryId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  }
+
+  // ── Agent Config ────────────────────────────────────────────────────────────
+
+  async getAgentConfig(projectId: string): Promise<AgentConfig> {
+    return this.request<AgentConfig>(`/api/v1/projects/${projectId}/config`);
+  }
+
+  async updateAgentConfig(
+    projectId: string,
+    body: { confidence_threshold?: number; observation_status?: 'running' | 'stopped' }
+  ): Promise<AgentConfig> {
+    return this.request<AgentConfig>(`/api/v1/projects/${projectId}/config`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    });
+  }
+
+  async deleteProject(projectId: string): Promise<void> {
+    return this.request<void>(`/api/v1/projects/${projectId}`, { method: 'DELETE' });
+  }
+
+  // ── Audit ───────────────────────────────────────────────────────────────────
+
+  async getAuditLog(projectId: string, limit = 50): Promise<AuditLogEntry[]> {
+    const res = await this.request<{ data: AuditLogEntry[] }>(
+      `/api/v1/projects/${projectId}/audit?limit=${limit}`
+    );
+    return res.data;
   }
 }
 

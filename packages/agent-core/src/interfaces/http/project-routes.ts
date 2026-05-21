@@ -198,5 +198,124 @@ export function createProjectRoutes(db: SqliteCache) {
         }
       }
     );
+
+    // DELETE /api/v1/projects/:id — soft-delete project (owner only)
+    app.delete<{ Params: { id: string } }>(
+      '/:id',
+      { config: { rateLimit: WRITE_RATE_LIMIT }, preHandler: [authenticate, owner] },
+      async (request, reply) => {
+        try {
+          projectService.updateProject(
+            request.params.id,
+            { status: 'deleted' } as Parameters<typeof projectService.updateProject>[1],
+            request.wallet
+          );
+          return reply.status(204).send();
+        } catch (err) {
+          if (err instanceof ProjectServiceError) return serviceErrorToHttp(reply, err);
+          throw err;
+        }
+      }
+    );
+
+    // GET /api/v1/projects/:id/config — get agent config (viewer+)
+    app.get<{ Params: { id: string } }>(
+      '/:id/config',
+      { config: { rateLimit: READ_RATE_LIMIT }, preHandler: [authenticate, viewer] },
+      async (request, reply) => {
+        const row = db.database
+          .prepare('SELECT * FROM agent_configs WHERE project_id = ?')
+          .get(request.params.id) as
+          | { event_sources: string; [k: string]: unknown }
+          | undefined;
+
+        if (!row) {
+          return reply.send({
+            project_id: request.params.id,
+            confidence_threshold: 0.7,
+            observation_status: 'stopped',
+            event_sources: [],
+          });
+        }
+        return reply.send({ ...row, event_sources: JSON.parse(row.event_sources) as unknown[] });
+      }
+    );
+
+    // PATCH /api/v1/projects/:id/config — update agent config (owner only)
+    app.patch<{
+      Params: { id: string };
+      Body: { confidence_threshold?: number; observation_status?: 'running' | 'stopped' };
+    }>(
+      '/:id/config',
+      {
+        config: { rateLimit: WRITE_RATE_LIMIT },
+        preHandler: [authenticate, owner],
+        schema: {
+          body: {
+            type: 'object',
+            properties: {
+              confidence_threshold: { type: 'number', minimum: 0, maximum: 1 },
+              observation_status: { type: 'string', enum: ['running', 'stopped'] },
+            },
+          },
+        },
+      },
+      async (request, reply) => {
+        const { id } = request.params;
+        const now = Date.now();
+        const existing = db.database
+          .prepare('SELECT id FROM agent_configs WHERE project_id = ?')
+          .get(id) as { id: string } | undefined;
+
+        if (!existing) {
+          const { randomUUID } = await import('node:crypto');
+          db.database
+            .prepare(
+              `INSERT INTO agent_configs
+                 (id, project_id, confidence_threshold, observation_status, event_sources, created_at, updated_at)
+               VALUES (?, ?, ?, ?, '[]', ?, ?)`
+            )
+            .run(
+              randomUUID(),
+              id,
+              request.body.confidence_threshold ?? 0.7,
+              request.body.observation_status ?? 'stopped',
+              now,
+              now
+            );
+        } else {
+          const sets: string[] = ['updated_at = ?'];
+          const vals: unknown[] = [now];
+          if (request.body.confidence_threshold !== undefined) {
+            sets.push('confidence_threshold = ?');
+            vals.push(request.body.confidence_threshold);
+          }
+          if (request.body.observation_status !== undefined) {
+            sets.push('observation_status = ?');
+            vals.push(request.body.observation_status);
+          }
+          vals.push(id);
+          db.database
+            .prepare(`UPDATE agent_configs SET ${sets.join(', ')} WHERE project_id = ?`)
+            .run(...vals);
+        }
+
+        const updated = db.database
+          .prepare('SELECT * FROM agent_configs WHERE project_id = ?')
+          .get(id) as { event_sources: string; [k: string]: unknown };
+        return reply.send({ ...updated, event_sources: JSON.parse(updated.event_sources) as unknown[] });
+      }
+    );
+
+    // GET /api/v1/projects/:id/audit — project audit log (viewer+)
+    app.get<{ Params: { id: string }; Querystring: { limit?: string } }>(
+      '/:id/audit',
+      { config: { rateLimit: READ_RATE_LIMIT }, preHandler: [authenticate, viewer] },
+      async (request, reply) => {
+        const limit = Math.min(Number(request.query.limit ?? 50), 200);
+        const rows = db.getAuditLog(request.params.id, limit);
+        return reply.send({ data: rows });
+      }
+    );
   };
 }

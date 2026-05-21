@@ -10,8 +10,8 @@ CodeMind is a monorepo system that autonomously observes Git activity, extracts 
 ## Technical Context
 
 **Language/Version**: TypeScript 5.4+ strict mode, Node.js 20+
-**Primary Dependencies**: Fastify 4, @mysten-incubation/memwal, @modelcontextprotocol/sdk (+ zod@3), @anthropic-ai/sdk, @lancedb/lancedb, better-sqlite3, @octokit/rest, @mysten/walrus + @mysten/sui, Next.js 14+
-**Storage**: Walrus (canonical, via MemWal), SQLite (local cache), LanceDB (vector index)
+**Primary Dependencies**: Fastify 5, @mysten-incubation/memwal, @modelcontextprotocol/sdk (+ zod@3), @anthropic-ai/sdk, better-sqlite3, @octokit/rest, @mysten/walrus + @mysten/sui, Next.js 14+
+**Storage**: Walrus (canonical, via MemWal + built-in semantic search), SQLite (local cache for structured queries)
 **Testing**: Vitest (unit), 50% coverage target for core modules
 **Target Platform**: Linux server (Node.js), macOS (dev), Web (dashboard)
 **Project Type**: Monorepo (CLI + web service + MCP server + dashboard)
@@ -70,9 +70,7 @@ CodeMind/
 │   │   │   ├── infrastructure/        # Adapters
 │   │   │   │   ├── memwal-client.ts   # MemWal SDK wrapper
 │   │   │   │   ├── sqlite-cache.ts    # better-sqlite3 local cache
-│   │   │   │   ├── lancedb-index.ts   # LanceDB vector search
 │   │   │   │   ├── claude-client.ts   # Anthropic SDK wrapper
-│   │   │   │   ├── voyage-client.ts   # Voyage AI embeddings
 │   │   │   │   ├── octokit-client.ts  # GitHub API wrapper
 │   │   │   │   └── webhook-handler.ts # GitHub webhook receiver
 │   │   │   ├── interfaces/            # Entry points
@@ -88,7 +86,8 @@ CodeMind/
 │   │   │   │   ├── 20260521_0001__create_projects.sql
 │   │   │   │   ├── 20260521_0002__create_memory_entries.sql
 │   │   │   │   ├── 20260521_0003__create_members.sql
-│   │   │   │   └── 20260521_0004__create_audit_logs.sql
+│   │   │   │   ├── 20260521_0004__create_audit_logs.sql
+│   │   │   │   └── 20260521_0005__create_agent_configs.sql
 │   │   │   └── server.ts             # Fastify app bootstrap
 │   │   ├── package.json
 │   │   └── tsconfig.json
@@ -96,6 +95,7 @@ CodeMind/
 │   ├── mcp-server/                    # MCP integration
 │   │   ├── src/
 │   │   │   ├── server.ts             # MCP server bootstrap (stdio + SSE)
+│   │   │   ├── api-client.ts         # HTTP client for agent-core API
 │   │   │   ├── tools/                # MCP tool definitions
 │   │   │   │   ├── search-memory.ts   # Semantic search tool
 │   │   │   │   ├── save-memory.ts     # Save new memory entry
@@ -107,7 +107,7 @@ CodeMind/
 │   │   ├── package.json
 │   │   └── tsconfig.json
 │   │
-│   ├── memory-sdk/                    # MemWal wrapper (publishable)
+│   ├── memory-sdk/                    # MemWal wrapper (publishable, "type": "module" — ESM required by @mysten/walrus)
 │   │   ├── src/
 │   │   │   ├── index.ts              # Public API
 │   │   │   ├── memwal-adapter.ts     # MemWal SDK integration
@@ -157,9 +157,11 @@ CodeMind/
 │       │   │   ├── project.ts
 │       │   │   ├── member.ts
 │       │   │   ├── api-response.ts
-│       │   │   └── audit-log.ts
+│       │   │   ├── audit-log.ts
+│       │   │   └── events.ts         # CommitEvent, PrEvent, AgentEvent
 │       │   ├── constants.ts          # All named constants
 │       │   ├── validation.ts         # Zod schemas for validation
+│       │   ├── env-schema.ts         # Zod schema for env var validation
 │       │   ├── logger.ts             # Pino logger factory
 │       │   └── format.ts            # Truncate address, human-readable bytes
 │       ├── package.json
@@ -205,7 +207,7 @@ CodeMind/
 - Create `.eslintrc.cjs` with `@typescript-eslint/recommended`, naming-convention, no-explicit-any
 - Create `.prettierrc` with specified config (semi, singleQuote, trailingComma, printWidth: 100)
 - Create `.env.example` with all required env vars placeholders
-- Create `.gitignore` (node_modules, dist, .env, *.db, *.lance)
+- Create `.gitignore` (node_modules, dist, .env, *.db)
 
 #### 0.2 — Scaffold all packages
 
@@ -233,8 +235,8 @@ For each package (`shared`, `memory-sdk`, `agent-core`, `mcp-server`, `pr-review
   - `STALE_THRESHOLD_DAYS = 30`
   - `TOP_K_SEARCH = 5`
   - `TOP_K_OVERVIEW = 20`
-  - `EMBEDDING_DIMENSION = 1024`
 - Define Zod validation schemas in `shared/src/validation.ts`
+- Define Zod env var schema in `shared/src/env-schema.ts` (fail-fast on missing required keys)
 - Create `shared/src/logger.ts` (Pino factory with redaction for sensitive fields)
 - Create `shared/src/format.ts` (truncateAddress, humanReadableBytes)
 
@@ -251,7 +253,7 @@ For each package (`shared`, `memory-sdk`, `agent-core`, `mcp-server`, `pr-review
 
 ### Phase 1: Memory SDK + Storage Layer (Days 2-3)
 
-**Goal**: Memory entries can be stored to MemWal and retrieved. Local cache in SQLite + LanceDB works.
+**Goal**: Memory entries can be stored to MemWal and retrieved. SQLite local cache works for structured queries. Semantic search delegated to MemWal `recall()`.
 
 #### 1.1 — MemWal adapter (`memory-sdk`)
 
@@ -304,6 +306,8 @@ For each package (`shared`, `memory-sdk`, `agent-core`, `mcp-server`, `pr-review
   - `20260521_0002__create_memory_entries.sql` — memory entries with all fields from FR-001/002
   - `20260521_0003__create_members.sql` — members with role
   - `20260521_0004__create_audit_logs.sql` — audit log table
+  - `20260521_0005__create_agent_configs.sql` — agent config per project
+- Implement migration runner: read `.sql` files from migrations dir, apply idempotently on startup (track applied migrations in `_migrations` table)
 - Implement `SqliteCache` class:
   - `runMigrations()` — apply migrations idempotently on startup
   - `cacheEntry(entry: MemoryEntry): void` — upsert into local cache
@@ -312,29 +316,10 @@ For each package (`shared`, `memory-sdk`, `agent-core`, `mcp-server`, `pr-review
   - `searchByTags(tags: string[]): MemoryEntry[]`
   - `updateStatus(id: string, status: MemoryStatus): void`
   - `getAuditLog(projectId: string, limit: number): AuditLogEntry[]`
-  - `logAction(entry: AuditLogEntry): void`
+  - `logAction(entry: AuditLogEntry): void` — append-only: no DELETE/UPDATE methods exposed for audit_logs (constitution compliance)
 - Unit tests: in-memory SQLite for testing
 
-#### 1.3 — LanceDB vector index (`agent-core`)
-
-- Install `@lancedb/lancedb`
-- Implement `LanceDbIndex` class:
-  - `initialize(dbPath: string): Promise<void>` — open/create LanceDB table
-  - `indexEntry(id: string, embedding: number[], metadata: object): Promise<void>`
-  - `search(queryEmbedding: number[], limit: number): Promise<SearchResult[]>` — vector similarity search
-  - `deleteEntry(id: string): Promise<void>`
-  - `rebuildFromCache(entries: MemoryEntry[]): Promise<void>`
-- Unit tests: test indexing and search with mock embeddings
-
-#### 1.4 — Voyage AI embeddings (`agent-core`)
-
-- Implement `VoyageClient` class:
-  - `embed(text: string): Promise<number[]>` — call Voyage API with model `voyage-3`, return 1024-dim vector
-  - `embedBatch(texts: string[]): Promise<number[][]>` — batch embedding
-  - Retry logic with exponential backoff (1s, 2s, 4s)
-- Unit tests: mock HTTP calls
-
-**Deliverable**: `MemoryStore.save()` → MemWal + SQLite cache + LanceDB index. `MemoryStore.search()` → LanceDB vector search. `MemoryStore.verify()` → fetch from Walrus and check integrity.
+**Deliverable**: `MemoryStore.save()` → MemWal + SQLite cache. `MemoryStore.search()` → `memwal.recall()` (server-side semantic search). `MemoryStore.verify()` → fetch from Walrus and check integrity.
 
 ---
 
@@ -368,15 +353,14 @@ For each package (`shared`, `memory-sdk`, `agent-core`, `mcp-server`, `pr-review
     2. Classify via `ClaudeClient.classify()` (Haiku, fast)
     3. If not significant OR confidence < threshold → return null
     4. Extract via `ClaudeClient.extractKnowledge()` (Opus, deep)
-    5. Generate embedding via `VoyageClient.embed()`
-    6. Conflict check via `ClaudeClient.detectConflict()` against top 5 similar
-    7. Return structured MemoryEntry ready to save
+    5. Conflict check via `ClaudeClient.detectConflict()` against top 5 similar (retrieved via `memwal.recall()`)
+    6. Return structured MemoryEntry ready to save
   - `processPrEvent(event: PrEvent): Promise<ReviewResult>` (used by PR Review Agent)
     1. Fetch diff content
     2. Semantic search for related conventions
     3. Compare diff vs conventions via Claude
     4. Return list of violations with severity
-- Unit tests: mock Claude + Voyage clients, test full pipeline
+- Unit tests: mock Claude client, test full pipeline
 
 **Deliverable**: `Reasoner.processCommitEvent()` takes raw commit data and returns a structured, conflict-checked MemoryEntry (or null if not significant).
 
@@ -424,18 +408,15 @@ For each package (`shared`, `memory-sdk`, `agent-core`, `mcp-server`, `pr-review
 - Implement `MemoryService` class orchestrating storage:
   - `saveEntry(entry, actor)`:
     1. Validate entry against Zod schema
-    2. Generate embedding via VoyageClient
-    3. Conflict check against top 5 similar (FR-007/008)
-    4. Save to MemWal (canonical)
-    5. Cache in SQLite
-    6. Index in LanceDB
-    7. Log to audit trail
-    8. Return saved entry with blobId
+    2. Conflict check against top 5 similar via `memwal.recall()` (FR-007/008)
+    3. Save to MemWal (canonical) via `memwal.rememberAndWait()`
+    4. Cache in SQLite
+    5. Log to audit trail
+    6. Return saved entry with blobId
   - `searchEntries(projectId, query, limit)`:
-    1. Embed query via VoyageClient
-    2. Search LanceDB for nearest neighbors
-    3. Enrich results from SQLite cache
-    4. Return ranked results
+    1. Search via `memwal.recall(query, limit, projectNamespace)`
+    2. Enrich results from SQLite cache
+    3. Return ranked results
   - `getOverview(projectId)`:
     1. Fetch top 20 entries by importance (category weight + recency)
     2. Return sorted list
@@ -482,10 +463,6 @@ For each package (`shared`, `memory-sdk`, `agent-core`, `mcp-server`, `pr-review
   - Query all `active` entries where `last_verified_at < now - 30 days`
   - For each: fetch current file content, call `ClaudeClient.checkStaleness()`
   - If stale: update status to `needs_review`
-- `SyncJob`: runs every 15 minutes
-  - Compare local SQLite cache count with MemWal
-  - If mismatch: call `memwal.restore()` to sync
-
 **Deliverable**: Full API with auth, CRUD, search, webhook ingestion, background agent processing events into memory entries.
 
 ---
@@ -781,7 +758,6 @@ CodeMind event → Reasoner (Claude) → MemoryEntry
 
 Query flow:
   → memwal.recall(query, limit, projectNamespace)
-  → OR: VoyageClient.embed(query) → LanceDB.search() (faster, local)
   → Enrich from SQLite cache → return to user
 ```
 
@@ -825,7 +801,6 @@ GitHub → POST /api/v1/webhooks/github (HMAC verified)
 | Decision | Why | Simpler Alternative Rejected Because |
 |----------|-----|--------------------------------------|
 | 6 packages in monorepo | Each has distinct deploy target and lifecycle | Single package would mix CLI/server/frontend concerns |
-| LanceDB + SQLite (dual local store) | SQLite for structured queries, LanceDB for vector search | SQLite-only would require external embedding search |
 | Both stdio + SSE MCP transport | Claude Code requires stdio, Cursor uses SSE | Single transport would exclude one assistant type |
 | MemWal + fallback HTTP | MemWal is beta, need reliability | MemWal-only risks hackathon demo failure if SDK breaks |
 
@@ -837,7 +812,6 @@ GitHub → POST /api/v1/webhooks/github (HMAC verified)
 |------|--------|------------|
 | MemWal SDK beta instability | Cannot store/retrieve memories | Fallback HTTP adapter for direct Walrus blob storage |
 | Claude API rate limits | Extraction pipeline blocked | Queue with backpressure, degrade to skip low-confidence commits |
-| LanceDB file corruption | Vector search unavailable | Rebuild from SQLite cache on startup |
 | Walrus testnet downtime | Cannot verify/restore memories | Local SQLite cache serves reads, queue writes for retry |
 | Cost overrun on Claude API | Exceed $50 budget | Use Haiku for classification (cheap), Opus only for extraction (selective) |
 | Large diff OOM | Agent crashes on big commits | Truncate diffs to 10K tokens before sending to Claude |
@@ -849,7 +823,6 @@ GitHub → POST /api/v1/webhooks/github (HMAC verified)
 ```env
 # Required
 ANTHROPIC_API_KEY=sk-ant-...          # Claude API
-VOYAGE_API_KEY=pa-...                 # Voyage AI embeddings
 GITHUB_WEBHOOK_SECRET=whsec_...       # Per-project webhook secret
 JWT_SECRET=...                        # JWT signing secret
 MEMWAL_DELEGATE_KEY=...               # MemWal delegate key (hex, from memwal.ai)
@@ -867,7 +840,7 @@ DASHBOARD_URL=http://localhost:3000    # Dashboard URL
 LOG_LEVEL=info                        # Pino log level
 CONFIDENCE_THRESHOLD=0.7              # Default confidence threshold
 SQLITE_PATH=./data/codemind.db        # SQLite database path
-LANCEDB_PATH=./data/lancedb           # LanceDB directory
+ALLOWED_ORIGINS=http://localhost:3000  # CORS allowed origins (comma-separated)
 ```
 
 **Version**: 1.0.0 | **Plan Date**: 2026-05-21

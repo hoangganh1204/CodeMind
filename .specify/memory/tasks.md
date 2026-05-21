@@ -21,7 +21,7 @@
 - [ ] T004 [P] Create `.prettierrc` (semi: true, singleQuote: true, trailingComma: 'es5', printWidth: 100)
 - [ ] T005 [P] Create `.env.example` with all env var placeholders per plan.md Environment Variables section
 - [ ] T006 Scaffold `packages/shared/` — `package.json` (@codemind/shared), `tsconfig.json`, `src/` directory structure
-- [ ] T007 [P] Scaffold `packages/memory-sdk/` — `package.json` (@codemind/memory-sdk), `tsconfig.json`, `src/` structure
+- [ ] T007 [P] Scaffold `packages/memory-sdk/` — `package.json` (@codemind/memory-sdk, `"type": "module"` — required by @mysten/walrus ESM), `tsconfig.json`, `src/` structure
 - [ ] T008 [P] Scaffold `packages/agent-core/` — `package.json` (@codemind/agent-core), `tsconfig.json`, `src/` structure with domain/application/infrastructure/interfaces dirs
 - [ ] T009 [P] Scaffold `packages/mcp-server/` — `package.json` (@codemind/mcp-server, `"type": "module"`), `tsconfig.json` (ES2022, Node16 module resolution)
 - [ ] T010 [P] Scaffold `packages/pr-review-agent/` — `package.json` (@codemind/pr-review-agent), `tsconfig.json`
@@ -46,8 +46,10 @@
 - [ ] T016 [P] Define `Member`, `MemberRole` types in `packages/shared/src/types/member.ts`
 - [ ] T017 [P] Define `AuditLogEntry`, `AuditAction` types in `packages/shared/src/types/audit-log.ts`
 - [ ] T018 [P] Define `ApiResponse<T>`, `ApiError` (RFC 7807), `ReviewComment`, `ReviewSeverity` types in `packages/shared/src/types/api-response.ts`
-- [ ] T019 Define all named constants in `packages/shared/src/constants.ts`: MAX_TITLE_LENGTH=80, MAX_SUMMARY_LENGTH=280, MAX_DETAILS_LENGTH=5000, DEFAULT_CONFIDENCE_THRESHOLD=0.7, MAX_RETRIES=3, BACKOFF_BASE_MS=1000, STALE_THRESHOLD_DAYS=30, TOP_K_SEARCH=5, TOP_K_OVERVIEW=20, EMBEDDING_DIMENSION=1024, MAX_QUEUE_SIZE=1000, AGENT_POLL_INTERVAL_MS=1000
+- [ ] T018a [P] Define `CommitEvent`, `PrEvent`, `AgentEvent` types in `packages/shared/src/types/events.ts`
+- [ ] T019 Define all named constants in `packages/shared/src/constants.ts`: MAX_TITLE_LENGTH=80, MAX_SUMMARY_LENGTH=280, MAX_DETAILS_LENGTH=5000, DEFAULT_CONFIDENCE_THRESHOLD=0.7, MAX_RETRIES=3, BACKOFF_BASE_MS=1000, STALE_THRESHOLD_DAYS=30, TOP_K_SEARCH=5, TOP_K_OVERVIEW=20, MAX_QUEUE_SIZE=1000, AGENT_POLL_INTERVAL_MS=1000
 - [ ] T020 Create Zod validation schemas in `packages/shared/src/validation.ts` for MemoryEntry, Project, Member (input validation at API boundaries)
+- [ ] T020a Create Zod env var schema in `packages/shared/src/env-schema.ts`: fail-fast on missing required keys (ANTHROPIC_API_KEY, JWT_SECRET, MEMWAL_DELEGATE_KEY, MEMWAL_ACCOUNT_ID)
 - [ ] T021 [P] Create Pino logger factory in `packages/shared/src/logger.ts` with redaction paths for private keys, AES keys, wallet signatures
 - [ ] T022 [P] Create utility functions in `packages/shared/src/format.ts`: `truncateAddress(addr: string): string`, `humanReadableBytes(bytes: number): string`
 - [ ] T023 Write unit tests for shared/format.ts and shared/validation.ts in `packages/shared/src/__tests__/`
@@ -63,21 +65,19 @@
 - [ ] T030 [P] Create SQL migration `packages/agent-core/src/migrations/20260521_0002__create_memory_entries.sql` per data-model.md schema
 - [ ] T031 [P] Create SQL migration `packages/agent-core/src/migrations/20260521_0003__create_members.sql` per data-model.md schema
 - [ ] T032 [P] Create SQL migration `packages/agent-core/src/migrations/20260521_0004__create_audit_logs.sql` per data-model.md schema
-- [ ] T033 Implement `SqliteCache` class in `packages/agent-core/src/infrastructure/sqlite-cache.ts`: runMigrations, cacheEntry, getEntry, listEntries, searchByTags, updateStatus, getAuditLog, logAction. Uses better-sqlite3 synchronous API
+- [ ] T032a [P] Create SQL migration `packages/agent-core/src/migrations/20260521_0005__create_agent_configs.sql` per data-model.md schema
+- [ ] T033 Implement migration runner in `SqliteCache.runMigrations()`: read .sql files from migrations dir, track applied in `_migrations` table, apply idempotently on startup
+- [ ] T033a Implement `SqliteCache` class in `packages/agent-core/src/infrastructure/sqlite-cache.ts`: runMigrations, cacheEntry, getEntry, listEntries, searchByTags, updateStatus, getAuditLog, logAction (append-only: no DELETE/UPDATE for audit_logs). Uses better-sqlite3 synchronous API
 - [ ] T034 Write unit tests for SqliteCache using in-memory SQLite (`:memory:`)
-- [ ] T035 Implement `LanceDbIndex` class in `packages/agent-core/src/infrastructure/lancedb-index.ts`: initialize, indexEntry (1024-dim vector + metadata), search (cosine), deleteEntry, rebuildFromCache
-- [ ] T036 Write unit tests for LanceDbIndex with mock 1024-dim embeddings
 
 ### 2C — AI reasoning layer (`packages/agent-core/`)
 
-- [ ] T037 Implement `VoyageClient` class in `packages/agent-core/src/infrastructure/voyage-client.ts`: embed(text) → 1024-dim vector, embedBatch(texts), retry with exponential backoff
-- [ ] T038 Write unit tests for VoyageClient: mock HTTP responses, test retry logic
 - [ ] T039 Implement `ClaudeClient` class in `packages/agent-core/src/infrastructure/claude-client.ts`: classify (Haiku), extractKnowledge (Opus), detectConflict (Haiku), checkStaleness (Haiku). All with retry + token usage logging
 - [ ] T040 Write unit tests for ClaudeClient: mock @anthropic-ai/sdk responses for each method
 
 ### 2D — Authentication + core API setup (`packages/agent-core/`)
 
-- [ ] T041 Create Fastify app bootstrap in `packages/agent-core/src/server.ts`: register plugins (CORS, rate-limit, JWT), env validation via Zod, Pino logger
+- [ ] T041 Create Fastify app bootstrap in `packages/agent-core/src/server.ts`: register plugins (@fastify/cors with ALLOWED_ORIGINS, @fastify/rate-limit, @fastify/jwt), env validation via env-schema.ts, Pino logger
 - [ ] T042 Implement SIWS auth in `packages/agent-core/src/interfaces/http/auth-routes.ts`: POST /api/v1/auth/nonce (generate nonce), POST /api/v1/auth/verify (verify Sui signature, issue JWT TTL 24h). Rate limit 10/min/IP
 - [ ] T043 Implement JWT middleware + RBAC guard in `packages/agent-core/src/interfaces/http/middleware.ts`: extract wallet from JWT, check project membership + role
 - [ ] T044 Write unit tests for auth routes + RBAC middleware
@@ -94,15 +94,16 @@
 
 ### Implementation for User Story 1
 
-- [ ] T045 [US1] Implement `Reasoner` class in `packages/agent-core/src/application/reasoner.ts`: processCommitEvent pipeline — filter trivial commits → classify (Haiku) → extract (Opus) → embed (Voyage) → conflict check → return MemoryEntry. See plan.md Phase 2.2
-- [ ] T046 [US1] Write unit tests for Reasoner: mock ClaudeClient + VoyageClient, test full pipeline (significant commit → entry, trivial commit → null, low confidence → null, conflict → flag)
-- [ ] T047 [US1] Implement `MemoryService` class in `packages/agent-core/src/application/memory-service.ts`: saveEntry (validate → embed → conflict check → MemWal → SQLite → LanceDB → audit), searchEntries (embed → LanceDB → enrich from SQLite), getOverview, verifyEntry, updateStatus
+- [ ] T045 [US1] Implement `Reasoner` class in `packages/agent-core/src/application/reasoner.ts`: processCommitEvent pipeline — filter trivial commits → classify (Haiku) → extract (Opus) → conflict check via memwal.recall() → return MemoryEntry. See plan.md Phase 2.2
+- [ ] T046 [US1] Write unit tests for Reasoner: mock ClaudeClient + MemwalAdapter, test full pipeline (significant commit → entry, trivial commit → null, low confidence → null, conflict → flag)
+- [ ] T047 [US1] Implement `MemoryService` class in `packages/agent-core/src/application/memory-service.ts`: saveEntry (validate → conflict check via memwal.recall() → memwal.rememberAndWait() → SQLite cache → audit), searchEntries (memwal.recall() → enrich from SQLite), getOverview, verifyEntry, updateStatus
 - [ ] T048 [US1] Write unit tests for MemoryService: mock all infrastructure adapters, test save-with-conflict, search ranking, verify integrity
 - [ ] T049 [US1] Implement `EventQueue` class in `packages/agent-core/src/application/event-queue.ts`: enqueue, dequeue, size property, overflow handling (drop oldest at MAX_QUEUE_SIZE=1000 with warning)
 - [ ] T050 [US1] Implement `AgentLoop` class in `packages/agent-core/src/application/agent-loop.ts`: start/stop per project, poll EventQueue every 1s, route to Reasoner, save via MemoryService, error isolation per event
 - [ ] T051 [US1] Implement webhook routes in `packages/agent-core/src/interfaces/http/webhook-routes.ts`: POST /api/v1/webhooks/github with HMAC verification (X-Hub-Signature-256), handle push + pull_request events, enqueue to EventQueue. Rate limit 100/min/repo
 - [ ] T052 [US1] Implement memory CRUD routes in `packages/agent-core/src/interfaces/http/memory-routes.ts`: GET list (paginated, filterable), GET single, POST create (Editor+), PATCH update, DELETE soft-delete (Owner), POST search, GET overview, POST verify. All with RBAC + audit logging
 - [ ] T053 [US1] Write unit tests for webhook routes: test HMAC verification, push event parsing, PR event parsing, rate limiting
+- [ ] T053a [US1] Implement MCP HTTP client in `packages/mcp-server/src/api-client.ts`: typed wrapper calling agent-core REST API (searchMemory, saveMemory, listMemory, getOverview) with JWT auth
 - [ ] T054 [US1] Implement MCP server bootstrap in `packages/mcp-server/src/server.ts`: create McpServer, register all 4 tools, support stdio + streamable HTTP transports. CRITICAL: no console.log, Pino stderr only
 - [ ] T055 [P] [US1] Implement `search_memory` MCP tool in `packages/mcp-server/src/tools/search-memory.ts`: Zod schema with query + project_id + limit, call agent-core search API
 - [ ] T056 [P] [US1] Implement `save_memory` MCP tool in `packages/mcp-server/src/tools/save-memory.ts`: Zod schema with full MemoryEntry fields, call agent-core create API
@@ -132,9 +133,10 @@
 - [ ] T067 [US2] Implement API client in `packages/dashboard/src/lib/api-client.ts`: typed fetch wrapper with JWT auth, error handling returning ApiError (RFC 7807)
 - [ ] T068 [US2] Implement dashboard layout in `packages/dashboard/src/app/layout.tsx`: sidebar navigation (projects list, settings), header with wallet info (truncated address), TanStack Query provider
 - [ ] T069 [US2] Implement project list page in `packages/dashboard/src/app/page.tsx`: list user projects with name + member count + entry count, "New Project" button
+- [ ] T069a [US2] Implement new project page in `packages/dashboard/src/app/projects/new/page.tsx`: create project form (name, description, visibility mode), calls POST /api/v1/projects
 - [ ] T070 [US2] Implement project memory page in `packages/dashboard/src/app/projects/[id]/page.tsx`: memory entry list with category/status/tag filters, search bar, entry cards, detail modal with verify button
 - [ ] T071 [US2] Implement members page in `packages/dashboard/src/app/projects/[id]/members/page.tsx`: member list with role badges, invite form (wallet + role), change role, remove member (Owner only)
-- [ ] T072 [P] [US2] Create UI components: `MemoryCard`, `MemoryDetail`, `SearchBar`, `CategoryBadge`, `ConfidenceIndicator` in `packages/dashboard/src/components/`
+- [ ] T072 [P] [US2] Create UI components: `MemoryCard`, `MemoryDetail`, `SearchBar`, `WalletConnect`, `CategoryBadge`, `ConfidenceIndicator` in `packages/dashboard/src/components/`
 
 **Checkpoint**: User Story 2 is functional — owner invites via dashboard, member queries project overview via MCP or dashboard
 
@@ -170,7 +172,6 @@
 
 - [ ] T080 [US4] Implement `StalenessChecker` in `packages/agent-core/src/application/staleness-checker.ts`: query active entries where last_verified_at > 30 days, for each fetch current file content, call ClaudeClient.checkStaleness, if stale → update status to needs_review with reasoning
 - [ ] T081 [US4] Implement stale check job in `packages/agent-core/src/interfaces/jobs/stale-check-job.ts`: node-cron schedule daily 03:00 UTC, calls StalenessChecker.run()
-- [ ] T082 [P] [US4] Implement sync job in `packages/agent-core/src/interfaces/jobs/sync-job.ts`: node-cron schedule every 15 minutes, compare local cache count with MemWal, call restore() if mismatch
 - [ ] T083 [US4] Write unit tests for StalenessChecker: mock ClaudeClient.checkStaleness, test stale detection, test non-stale skip, test entries without related_files
 - [ ] T084 [US4] Implement settings page in `packages/dashboard/src/app/projects/[id]/settings/page.tsx`: confidence threshold slider, visibility mode toggle, agent start/stop button, webhook URL display, project deletion (Owner only)
 - [ ] T085 [US4] Add "Stale Memory" section to project memory page (`packages/dashboard/src/app/projects/[id]/page.tsx`): highlight needs_review entries, "Approve Update" button (mark old superseded + create new), "Reject" button (keep active, update last_verified_at)
@@ -239,10 +240,9 @@ Phase 1 (Setup)
 
 Within Phase 2 (Foundation):
 ```
-T014-T018 (all shared types) can run in parallel
+T014-T018a (all shared types) can run in parallel
 T024-T026 (memory-sdk adapters) can run in parallel
-T029-T032 (SQL migrations) can run in parallel
-T037+T039 (Voyage + Claude clients) can run in parallel
+T029-T032a (SQL migrations) can run in parallel
 ```
 
 Within Phase 3 (US1):
@@ -287,12 +287,12 @@ T092-T095 (E2E tests) can all run in parallel
 
 | Days | Phase | Tasks |
 |------|-------|-------|
-| 1 | Setup + Foundation start | T001-T023 |
-| 2-3 | Foundation: storage + AI | T024-T044 |
-| 4-6 | US1: webhook + agent + MCP | T045-T060 |
-| 6-7 | US2: project mgmt + dashboard | T061-T072 |
+| 1 | Setup + Foundation start | T001-T023 (incl. T018a, T020a) |
+| 2-3 | Foundation: storage + AI | T024-T044 (incl. T032a, T033, T033a; excl. T035-T038) |
+| 4-6 | US1: webhook + agent + MCP | T045-T060 (incl. T053a) |
+| 6-7 | US2: project mgmt + dashboard | T061-T072 (incl. T069a) |
 | 7-8 | US3: PR review agent | T073-T079 |
-| 9 | US4: staleness | T080-T086 |
+| 9 | US4: staleness | T080-T086 (excl. T082) |
 | 10 | CLI | T087-T091 |
 | 11-12 | E2E + deploy + demo | T092-T098 |
 
@@ -303,6 +303,7 @@ T092-T095 (E2E tests) can all run in parallel
 - [P] tasks = different files, no dependencies between them
 - [Story] label maps task to specific user story for traceability
 - Each user story is independently testable after Foundation
-- Total: **98 tasks** across 7 phases
-- Critical path: T001 → T006 → T014-T022 → T024-T036 → T041-T044 → T045-T052 → T054 (US1 MVP)
+- Total: **101 tasks** across 7 phases (98 original − 5 cut + 8 added)
+- // CONSTITUTION-EXCEPTION: Implementation-first (not TDD) for hackathon speed; 50% coverage target vs constitution's 80%
+- Critical path: T001 → T006 → T014-T022 → T024-T034 → T039-T044 → T045-T052 → T054 (US1 MVP)
 - Commit after each task or logical group per Conventional Commits convention

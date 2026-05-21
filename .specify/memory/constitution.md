@@ -20,8 +20,8 @@
 ### II. Test-First Development (NON-NEGOTIABLE)
 
 - TDD cycle enforced: write failing tests → get user approval → implement to green → refactor
-- All business logic in `src/core/` must have unit tests
-- Minimum 80% coverage for core modules: `memory-extraction`, `conflict-detection`, `semantic-search`, `access-control`
+- All business logic in `src/application/` must have unit tests
+- Minimum 80% coverage for core modules: `memory-service`, `reasoner`, `project-service`, `staleness-checker`
 - Each integration point (Git observer, assistant API, review agent) must have at minimum:
   - 1 happy-path test
   - 2 error-scenario tests

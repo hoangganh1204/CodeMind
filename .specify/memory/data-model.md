@@ -291,24 +291,35 @@ CREATE INDEX IF NOT EXISTS idx_audit_timestamp ON audit_logs(timestamp DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_actor ON audit_logs(actor_wallet);
 ```
 
----
+### Migration: 20260521_0005__create_agent_configs.sql
 
-## LanceDB Vector Index Schema
+```sql
+CREATE TABLE IF NOT EXISTS agent_configs (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL UNIQUE REFERENCES projects(id),
+  confidence_threshold REAL NOT NULL DEFAULT 0.7 CHECK(confidence_threshold >= 0.0 AND confidence_threshold <= 1.0),
+  observation_status TEXT NOT NULL DEFAULT 'stopped' CHECK(observation_status IN ('running', 'stopped')),
+  event_sources TEXT NOT NULL DEFAULT '[]',  -- JSON array of EventSourceConfig
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
 
-```typescript
-interface LanceDbRow {
-  id: string;               // memory entry ID
-  project_id: string;
-  vector: Float32Array;      // 1024 dimensions (Voyage AI voyage-3)
-  title: string;             // for result display
-  category: string;
-  status: string;
-  created_at: number;
-}
+CREATE INDEX IF NOT EXISTS idx_agent_configs_project ON agent_configs(project_id);
 ```
 
-Table name: `memory_vectors`
-Distance metric: cosine
+---
+
+## Semantic Search (via MemWal)
+
+Semantic search is handled server-side by MemWal's `recall()` method. The MemWal relayer manages embeddings and vector search internally — no local vector index (LanceDB/FAISS) is needed.
+
+```typescript
+// Search via MemWal recall()
+const results = await memwal.recall(query, limit, projectNamespace);
+// Returns: { results: [{ blob_id, text, distance }], total }
+```
+
+This eliminates the need for Voyage AI embeddings and local vector storage.
 
 ---
 

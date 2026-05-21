@@ -94,23 +94,23 @@
 
 ### Implementation for User Story 1
 
-- [ ] T045 [US1] Implement `Reasoner` class in `packages/agent-core/src/application/reasoner.ts`: processCommitEvent pipeline — filter trivial commits → classify (Haiku) → extract (Opus) → conflict check via memwal.recall() → return MemoryEntry. See plan.md Phase 2.2
-- [ ] T046 [US1] Write unit tests for Reasoner: mock ClaudeClient + MemwalAdapter, test full pipeline (significant commit → entry, trivial commit → null, low confidence → null, conflict → flag)
-- [ ] T047 [US1] Implement `MemoryService` class in `packages/agent-core/src/application/memory-service.ts`: saveEntry (validate → conflict check via memwal.recall() → memwal.rememberAndWait() → SQLite cache → audit), searchEntries (memwal.recall() → enrich from SQLite), getOverview, verifyEntry, updateStatus
-- [ ] T048 [US1] Write unit tests for MemoryService: mock all infrastructure adapters, test save-with-conflict, search ranking, verify integrity
-- [ ] T049 [US1] Implement `EventQueue` class in `packages/agent-core/src/application/event-queue.ts`: enqueue, dequeue, size property, overflow handling (drop oldest at MAX_QUEUE_SIZE=1000 with warning)
-- [ ] T050 [US1] Implement `AgentLoop` class in `packages/agent-core/src/application/agent-loop.ts`: start/stop per project, poll EventQueue every 1s, route to Reasoner, save via MemoryService, error isolation per event
-- [ ] T051 [US1] Implement webhook routes in `packages/agent-core/src/interfaces/http/webhook-routes.ts`: POST /api/v1/webhooks/github with HMAC verification (X-Hub-Signature-256), handle push + pull_request events, enqueue to EventQueue. Rate limit 100/min/repo
-- [ ] T052 [US1] Implement memory CRUD routes in `packages/agent-core/src/interfaces/http/memory-routes.ts`: GET list (paginated, filterable), GET single, POST create (Editor+), PATCH update, DELETE soft-delete (Owner), POST search, GET overview, POST verify. All with RBAC + audit logging
-- [ ] T053 [US1] Write unit tests for webhook routes: test HMAC verification, push event parsing, PR event parsing, rate limiting
-- [ ] T053a [US1] Implement MCP HTTP client in `packages/mcp-server/src/api-client.ts`: typed wrapper calling agent-core REST API (searchMemory, saveMemory, listMemory, getOverview) with JWT auth
-- [ ] T054 [US1] Implement MCP server bootstrap in `packages/mcp-server/src/server.ts`: create McpServer, register all 4 tools, support stdio + streamable HTTP transports. CRITICAL: no console.log, Pino stderr only
-- [ ] T055 [P] [US1] Implement `search_memory` MCP tool in `packages/mcp-server/src/tools/search-memory.ts`: Zod schema with query + project_id + limit, call agent-core search API
-- [ ] T056 [P] [US1] Implement `save_memory` MCP tool in `packages/mcp-server/src/tools/save-memory.ts`: Zod schema with full MemoryEntry fields, call agent-core create API
-- [ ] T057 [P] [US1] Implement `list_memory` MCP tool in `packages/mcp-server/src/tools/list-memory.ts`: Zod schema with project_id + limit + category filter
-- [ ] T058 [P] [US1] Implement `project_overview` MCP tool in `packages/mcp-server/src/tools/project-overview.ts`: Zod schema with project_id, return top 20 entries
-- [ ] T059 [US1] Implement MCP auth: stdio reads `.codemind/config.json` (project_id, api_url, jwt_token); streamable HTTP uses JWT bearer header
-- [ ] T060 [US1] Write unit tests for MCP tools: mock agent-core API responses, verify tool schemas, test error handling
+- [x] T045 [US1] Implement `Reasoner` class in `packages/agent-core/src/application/reasoner.ts`: processCommitEvent pipeline — filter trivial commits → classify (Haiku) → extract (Opus) → conflict check via memwal.recall() → return MemoryEntry. See plan.md Phase 2.2
+- [x] T046 [US1] Write unit tests for Reasoner: mock ClaudeClient + MemwalAdapter, test full pipeline (significant commit → entry, trivial commit → null, low confidence → null, conflict → flag)
+- [x] T047 [US1] Implement `MemoryService` class in `packages/agent-core/src/application/memory-service.ts`: saveEntry (validate → conflict check via memwal.recall() → memwal.rememberAndWait() → SQLite cache → audit), searchEntries (memwal.recall() → enrich from SQLite), getOverview, verifyEntry, updateStatus
+- [x] T048 [US1] Write unit tests for MemoryService: mock all infrastructure adapters, test save-with-conflict, search ranking, verify integrity
+- [x] T049 [US1] Implement `EventQueue` class in `packages/agent-core/src/application/event-queue.ts`: enqueue, dequeue, size property, overflow handling (drop oldest at MAX_QUEUE_SIZE=1000 with warning)
+- [x] T050 [US1] Implement `AgentLoop` class in `packages/agent-core/src/application/agent-loop.ts`: start/stop per project, poll EventQueue every 1s, route to Reasoner, save via MemoryService, error isolation per event
+- [x] T051 [US1] Implement webhook routes in `packages/agent-core/src/interfaces/http/webhook-routes.ts`: POST /api/v1/webhooks/github with HMAC verification (X-Hub-Signature-256), handle push + pull_request events, enqueue to EventQueue. Rate limit 100/min/repo
+- [x] T052 [US1] Implement memory CRUD routes in `packages/agent-core/src/interfaces/http/memory-routes.ts`: GET list (paginated, filterable), GET single, POST create (Editor+), PATCH update, DELETE soft-delete (Owner), POST search, GET overview, POST verify. All with RBAC + audit logging
+- [x] T053 [US1] Write unit tests for webhook routes: test HMAC verification, push event parsing, PR event parsing, rate limiting
+- [x] T053a [US1] Implement MCP HTTP client in `packages/mcp-server/src/api-client.ts`: typed wrapper calling agent-core REST API (searchMemory, saveMemory, listMemory, getOverview) with JWT auth
+- [x] T054 [US1] Implement MCP server bootstrap in `packages/mcp-server/src/server.ts`: create McpServer, register all 4 tools, support stdio + streamable HTTP transports. CRITICAL: no console.log, Pino stderr only
+- [x] T055 [P] [US1] Implement `search_memory` MCP tool in `packages/mcp-server/src/tools/search-memory.ts`: Zod schema with query + project_id + limit, call agent-core search API
+- [x] T056 [P] [US1] Implement `save_memory` MCP tool in `packages/mcp-server/src/tools/save-memory.ts`: Zod schema with full MemoryEntry fields, call agent-core create API
+- [x] T057 [P] [US1] Implement `list_memory` MCP tool in `packages/mcp-server/src/tools/list-memory.ts`: Zod schema with project_id + limit + category filter
+- [x] T058 [P] [US1] Implement `project_overview` MCP tool in `packages/mcp-server/src/tools/project-overview.ts`: Zod schema with project_id, return top 20 entries
+- [x] T059 [US1] Implement MCP auth: stdio reads `.codemind/config.json` (project_id, api_url, jwt_token); streamable HTTP uses JWT bearer header
+- [x] T060 [US1] Write unit tests for MCP tools: mock agent-core API responses, verify tool schemas, test error handling
 
 **Checkpoint**: User Story 1 is fully functional — commit webhook → auto-extract → query via MCP with citation
 

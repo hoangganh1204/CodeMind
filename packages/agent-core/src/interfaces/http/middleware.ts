@@ -1,5 +1,5 @@
 import type { FastifyRequest, FastifyReply } from 'fastify';
-import type { SqliteCache } from '../../infrastructure/sqlite-cache';
+import type { SqliteCache } from '../../infrastructure/sqlite-cache.js';
 
 // Extend @fastify/jwt module to type the JWT payload
 declare module '@fastify/jwt' {

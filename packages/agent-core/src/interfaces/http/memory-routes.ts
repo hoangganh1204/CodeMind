@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { MemoryEntry, MemoryStatus } from '@codemind/shared';
 import { MEMORY_CATEGORIES, MEMORY_STATUSES } from '@codemind/shared';
-import type { SqliteCache } from '../../infrastructure/sqlite-cache';
-import type { MemoryService } from '../../application/memory-service';
-import { authenticate, requireRole } from './middleware';
+import type { SqliteCache } from '../../infrastructure/sqlite-cache.js';
+import type { MemoryService } from '../../application/memory-service.js';
+import { authenticate, requireRole } from './middleware.js';
 
 const LIST_RATE_LIMIT = { max: 200, timeWindow: '1 minute' };
 const WRITE_RATE_LIMIT = { max: 60, timeWindow: '1 minute' };
@@ -125,6 +125,7 @@ export function createMemoryRoutes(memoryService: MemoryService, db: SqliteCache
         const { id: projectId } = request.params;
         const now = Date.now();
         const entry: MemoryEntry = {
+          ...request.body,
           id: randomUUID(),
           project_id: projectId,
           status: 'active',
@@ -133,7 +134,6 @@ export function createMemoryRoutes(memoryService: MemoryService, db: SqliteCache
           updated_at: now,
           created_by: request.wallet,
           updated_by: request.wallet,
-          ...request.body,
         };
         const saved = await memoryService.saveEntry(entry);
         return reply.status(201).send(saved);

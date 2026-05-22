@@ -1,9 +1,9 @@
 import type { FastifyInstance } from 'fastify';
-import type { VisibilityMode } from '@codemind/shared';
+import type { VisibilityMode, Logger } from '@codemind/shared';
 import type { MemberRole } from '@codemind/shared';
-import type { SqliteCache } from '../../infrastructure/sqlite-cache';
-import { ProjectService, ProjectServiceError } from '../../application/project-service';
-import { authenticate, requireRole } from './middleware';
+import type { SqliteCache } from '../../infrastructure/sqlite-cache.js';
+import { ProjectService, ProjectServiceError } from '../../application/project-service.js';
+import { authenticate, requireRole } from './middleware.js';
 
 const WRITE_RATE_LIMIT = { max: 60, timeWindow: '1 minute' };
 const READ_RATE_LIMIT = { max: 200, timeWindow: '1 minute' };
@@ -15,7 +15,7 @@ function serviceErrorToHttp(reply: import("fastify").FastifyReply, err: ProjectS
 
 export function createProjectRoutes(db: SqliteCache) {
   return async function projectPlugin(app: FastifyInstance): Promise<void> {
-    const projectService = new ProjectService(db, app.log);
+    const projectService = new ProjectService(db, app.log as unknown as Logger);
     const viewer = requireRole(db, 'viewer');
     const owner = requireRole(db, 'owner');
 

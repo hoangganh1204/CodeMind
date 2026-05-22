@@ -52,13 +52,15 @@ export class AgentLoop {
 
     try {
       if (event.type === 'commit') {
-        // Fetch real diff if webhook left it empty
-        if (!event.diff) {
+        // Fetch real diff only for GitHub repos (owner/repo format)
+        if (!event.diff && event.repo.includes('/') && event.repo !== 'local/') {
           const [owner, repo] = event.repo.split('/');
-          try {
-            event.diff = await this.octokit.fetchCommitDiff(owner, repo, event.commit_sha);
-          } catch (err) {
-            this.logger.warn({ err, sha: event.commit_sha }, 'agent-loop: failed to fetch diff, proceeding without it');
+          if (owner && repo) {
+            try {
+              event.diff = await this.octokit.fetchCommitDiff(owner, repo, event.commit_sha);
+            } catch (err) {
+              this.logger.warn({ err, sha: event.commit_sha }, 'agent-loop: failed to fetch diff, proceeding without it');
+            }
           }
         }
         const result = await this.reasoner.processCommitEvent(event);

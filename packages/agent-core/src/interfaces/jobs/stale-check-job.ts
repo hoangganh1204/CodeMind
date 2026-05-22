@@ -2,8 +2,8 @@
 
 import cron from 'node-cron';
 import type { Logger } from '@codemind/shared';
-import type { StalenessChecker } from '../../application/staleness-checker';
-import type { SqliteCache } from '../../infrastructure/sqlite-cache';
+import type { StalenessChecker } from '../../application/staleness-checker.js';
+import type { SqliteCache } from '../../infrastructure/sqlite-cache.js';
 
 interface ProjectRow {
   id: string;
@@ -87,7 +87,7 @@ export class StaleCheckJob {
       try {
         const report = await this.checker.run(config.project_id, owner, repo);
         this.logger.info(
-          { projectId: config.project_id, ...report },
+          { ...report },
           'stale-check-job: project done'
         );
       } catch (err) {

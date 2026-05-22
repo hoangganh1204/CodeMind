@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Logger } from '@codemind/shared';
 import { TOP_K_OVERVIEW, TOP_K_SEARCH } from '@codemind/shared';
 import type { MemoryEntry, MemoryStatus } from '@codemind/shared';
-import type { SqliteCache, CachedMemoryEntry, ListEntriesOptions } from '../infrastructure/sqlite-cache';
-import type { MemoryStorePort } from './reasoner';
+import type { SqliteCache, CachedMemoryEntry, ListEntriesOptions } from '../infrastructure/sqlite-cache.js';
+import type { MemoryStorePort } from './reasoner.js';
 
 // ── Conversion helpers ──────────────────────────────────────────────────────
 

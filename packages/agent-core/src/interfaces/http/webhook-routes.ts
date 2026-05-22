@@ -101,12 +101,19 @@ export function createWebhookRoutes(queue: EventQueue, webhookSecret: string) {
     );
 
     // Local git hook endpoint — no HMAC, uses JWT auth instead
-    app.post<{ Params: { projectId: string }; Body: { commit_sha: string; commit_message: string; author_name: string; repo: string; files_changed: string } }>(
+    app.post<{ Params: { projectId: string }; Body: Buffer }>(
       '/local/:projectId',
       { config: { rateLimit: WEBHOOK_RATE_LIMIT } },
       async (request, reply) => {
         const { projectId } = request.params;
-        const { commit_sha, commit_message, author_name, repo, files_changed } = request.body;
+
+        let parsed: { commit_sha: string; commit_message: string; author_name: string; repo: string; files_changed: string; diff?: string };
+        try {
+          parsed = JSON.parse((request.body as Buffer).toString()) as typeof parsed;
+        } catch {
+          return reply.status(400).send({ type: 'VALIDATION_ERROR', title: 'Invalid JSON payload' });
+        }
+        const { commit_sha, commit_message, author_name, repo, files_changed, diff } = parsed;
 
         const agentEvent: AgentEvent = {
           type: 'commit',
@@ -115,7 +122,7 @@ export function createWebhookRoutes(queue: EventQueue, webhookSecret: string) {
           commit_sha,
           commit_message,
           author_name: author_name ?? 'unknown',
-          diff: '',
+          diff: diff ?? '',
           files_changed: files_changed ? files_changed.split(',').filter(Boolean) : [],
           timestamp: Date.now(),
         };

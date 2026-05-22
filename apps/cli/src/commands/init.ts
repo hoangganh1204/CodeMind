@@ -2,18 +2,44 @@
 
 import { createInterface } from 'node:readline';
 import type { Command } from 'commander';
-import { saveConfig, configExists, CONFIG_PATH } from '../config';
-import { apiFetch, CliApiError } from '../api';
-import { header, step, success, fail, info, divider, color } from '../ui';
-import { installGitHook } from './hook';
+import { saveConfig, configExists, CONFIG_PATH } from '../config.js';
+import { CliApiError } from '../api.js';
+import { header, step, success, fail, info, divider, color } from '../ui.js';
+import { installGitHook } from './hook.js';
 
 function prompt(rl: ReturnType<typeof createInterface>, question: string): Promise<string> {
   return new Promise((resolve) => rl.question(question, resolve));
 }
 
-interface Project {
-  id: string;
-  name: string;
+interface Project { id: string; name: string; }
+
+/** Raw fetch (no config required) — used during init before config exists */
+async function rawFetch<T>(apiUrl: string, path: string, init: RequestInit, token?: string): Promise<T> {
+  const res = await fetch(`${apiUrl}${path}`, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(init.headers as Record<string, string> | undefined),
+    },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ type: 'UNKNOWN', title: `HTTP ${res.status}` })) as { type: string; title: string };
+    throw new CliApiError(res.status, body);
+  }
+  return res.json() as Promise<T>;
+}
+
+/** Auto-authenticate with demo wallet — prototype accepts any signature */
+async function autoGetJwt(apiUrl: string): Promise<string> {
+  const wallet = '0x0000000000000000000000000000000000000000000000000000000000000001';
+  const { message } = await rawFetch<{ nonce: string; message: string }>(
+    apiUrl, '/api/v1/auth/nonce', { method: 'POST', body: JSON.stringify({ wallet }) }
+  );
+  const { token } = await rawFetch<{ token: string }>(
+    apiUrl, '/api/v1/auth/verify', { method: 'POST', body: JSON.stringify({ wallet, signature: message }) }
+  );
+  return token;
 }
 
 export function registerInit(program: Command): void {
@@ -37,17 +63,34 @@ export function registerInit(program: Command): void {
 
         step(1, 3, 'API server URL');
         const apiUrl = (await prompt(
-          rl,
-          `  ${color.dim('API URL')} [http://localhost:3000]: `
-        )).trim() || 'http://localhost:3000';
+          rl, `  ${color.dim('API URL')} [http://localhost:3001]: `
+        )).trim() || 'http://localhost:3001';
 
         step(2, 3, 'Project selection');
         const choice = (await prompt(
-          rl,
-          `  ${color.dim('(1) Create new project  (2) Enter existing project ID')} [1]: `
+          rl, `  ${color.dim('(1) Create new project  (2) Enter existing project ID')} [1]: `
         )).trim() || '1';
 
         let projectId: string;
+        let jwt: string;
+
+        step(3, 3, 'Authentication');
+        const tokenInput = (await prompt(
+          rl, `  ${color.dim('JWT token (press Enter to auto-generate)')}: `
+        )).trim();
+
+        // Auto-get JWT if not provided
+        if (tokenInput) {
+          jwt = tokenInput;
+        } else {
+          try {
+            jwt = await autoGetJwt(apiUrl);
+            info(`JWT auto-generated ${color.dim('(demo wallet)')}`);
+          } catch {
+            fail('Could not connect to API. Is agent-core running on ' + apiUrl + '?');
+            process.exit(1);
+          }
+        }
 
         if (choice === '2') {
           projectId = (await prompt(rl, `  ${color.dim('Project ID')}: `)).trim();
@@ -56,45 +99,30 @@ export function registerInit(program: Command): void {
           const name = (await prompt(rl, `  ${color.dim('Project name')}: `)).trim();
           if (!name) { fail('Project name is required.'); process.exit(1); }
 
-          step(3, 3, 'Authentication');
-          const token = (await prompt(rl, `  ${color.dim('JWT token (optional, press Enter to skip)')}: `)).trim();
-
-          // Try to create the project
           let project: Project;
           try {
-            project = await apiFetch<Project>(
-              '/api/v1/projects',
+            project = await rawFetch<Project>(
+              apiUrl, '/api/v1/projects',
               { method: 'POST', body: JSON.stringify({ name }) },
-              token || undefined
+              jwt
             );
           } catch (err) {
-            if (err instanceof CliApiError) {
-              fail(`Failed to create project: ${err.message}`);
-            } else {
-              fail(err instanceof Error ? err.message : String(err));
-            }
+            if (err instanceof CliApiError) fail(`Failed to create project: ${err.message}`);
+            else fail(err instanceof Error ? err.message : String(err));
             process.exit(1);
           }
 
-          projectId = project.id;
+          projectId = project!.id;
           divider();
           success(`Project created: ${color.bold(name)}`);
           info(`Project ID: ${color.cyan(projectId)}`);
-
-          saveConfig({ project_id: projectId, api_url: apiUrl, jwt_token: token || undefined });
-          try { installGitHook(); success('Git post-commit hook installed.'); } catch { info('Skipped git hook (not a git repo).'); }
-          divider();
-          success(`Config saved to ${CONFIG_PATH}`);
-          console.log();
-          console.log(color.dim('  Run `codemind status` to verify the connection.'));
-          console.log();
-          return;
         }
 
-        step(3, 3, 'Authentication');
-        const token = (await prompt(rl, `  ${color.dim('JWT token (optional, press Enter to skip)')}: `)).trim();
+        const config = { project_id: projectId, api_url: apiUrl, jwt_token: jwt };
+        saveConfig(config);
+        try { installGitHook(config); success('Git post-commit hook installed.'); }
+        catch (e) { info('Skipped git hook: ' + (e instanceof Error ? e.message : String(e))); }
 
-        saveConfig({ project_id: projectId, api_url: apiUrl, jwt_token: token || undefined });
         divider();
         success(`Config saved to ${CONFIG_PATH}`);
         console.log();

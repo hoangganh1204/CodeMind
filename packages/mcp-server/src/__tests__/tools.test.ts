@@ -20,7 +20,7 @@ async function callHandler(
   tool: RegisteredTool,
   args: Record<string, unknown>
 ): Promise<ToolResult> {
-  return tool.handler(args as never, {} as never) as Promise<ToolResult>;
+  return (tool.handler as Function)(args as never, {} as never) as Promise<ToolResult>;
 }
 
 function makeEntry(overrides: Partial<MemoryEntry> = {}): MemoryEntry {

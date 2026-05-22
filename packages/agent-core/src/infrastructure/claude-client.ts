@@ -1,9 +1,9 @@
-import Anthropic from '@anthropic-ai/sdk';
+import OpenAI from 'openai';
 import type { Logger } from '@codemind/shared';
 import type { MemoryCategory, MemoryEntry } from '@codemind/shared';
 
-const HAIKU_MODEL = 'claude-haiku-4-5';
-const OPUS_MODEL = 'claude-opus-4-6';
+const CHEAP_MODEL = 'deepseek-chat';   // DeepSeek V3 — classify, conflict, staleness
+const SMART_MODEL = 'deepseek-chat';   // DeepSeek V3 — extraction (deepseek-reasoner for higher quality)
 const DIFF_MAX_CHARS = 8_000;
 
 export interface ClassificationResult {
@@ -90,50 +90,39 @@ export interface ClaudeClientConfig {
   maxRetries?: number;
 }
 
-/** Wraps the Anthropic SDK for knowledge extraction and reasoning tasks. */
+/** Wraps the DeepSeek API (OpenAI-compatible) for knowledge extraction and reasoning tasks. */
 export class ClaudeClient {
-  private readonly anthropic: Anthropic;
+  private readonly client: OpenAI;
   private readonly logger: Logger;
 
   constructor(logger: Logger, config: ClaudeClientConfig = {}) {
-    this.anthropic = new Anthropic({
-      apiKey: config.apiKey,
+    this.client = new OpenAI({
+      apiKey: config.apiKey ?? process.env.DEEPSEEK_API_KEY,
+      baseURL: 'https://api.deepseek.com',
       maxRetries: config.maxRetries ?? 3,
     });
     this.logger = logger;
   }
 
-  /** Classify whether a commit contains significant knowledge (Haiku — fast/cheap). */
+  /** Classify whether a commit contains significant knowledge (cheap model). */
   async classify(commitMessage: string, diff: string): Promise<ClassificationResult> {
     const content = `Commit: ${commitMessage}\n\nDiff:\n${diff.slice(0, DIFF_MAX_CHARS)}`;
-    const response = await this.anthropic.messages.create({
-      model: HAIKU_MODEL,
-      max_tokens: 256,
-      system: CLASSIFY_SYSTEM,
-      messages: [{ role: 'user', content }],
-    });
-    this.logUsage('classify', response.usage);
-    return this.parseJson<ClassificationResult>(this.extractText(response));
+    const response = await this.chat(CHEAP_MODEL, CLASSIFY_SYSTEM, content, 256);
+    return this.parseJson<ClassificationResult>(response.text);
   }
 
-  /** Extract structured knowledge from a commit (Opus — thorough extraction). */
+  /** Extract structured knowledge from a commit (smart model — thorough extraction). */
   async extractKnowledge(
     commitMessage: string,
     diff: string,
     category: MemoryCategory
   ): Promise<ExtractionResult> {
     const content = `Category: ${category}\nCommit: ${commitMessage}\n\nDiff:\n${diff.slice(0, DIFF_MAX_CHARS)}`;
-    const response = await this.anthropic.messages.create({
-      model: OPUS_MODEL,
-      max_tokens: 1024,
-      system: EXTRACT_SYSTEM,
-      messages: [{ role: 'user', content }],
-    });
-    this.logUsage('extractKnowledge', response.usage);
-    return this.parseJson<ExtractionResult>(this.extractText(response));
+    const response = await this.chat(SMART_MODEL, EXTRACT_SYSTEM, content, 1024);
+    return this.parseJson<ExtractionResult>(response.text);
   }
 
-  /** Detect if a new entry conflicts with existing entries (Haiku). */
+  /** Detect if a new entry conflicts with existing entries (cheap model). */
   async detectConflict(
     newEntry: MemoryEntry,
     existingEntries: MemoryEntry[]
@@ -145,16 +134,8 @@ export class ClaudeClient {
       category: e.category,
     }));
     const content = `New entry:\n${JSON.stringify({ title: newEntry.title, summary: newEntry.summary, category: newEntry.category })}\n\nExisting entries:\n${JSON.stringify(existing)}`;
-    const response = await this.anthropic.messages.create({
-      model: HAIKU_MODEL,
-      max_tokens: 512,
-      system: CONFLICT_SYSTEM,
-      messages: [{ role: 'user', content }],
-    });
-    this.logUsage('detectConflict', response.usage);
-    const result = this.parseJson<ConflictResult & { supersededId: string | null }>(
-      this.extractText(response)
-    );
+    const response = await this.chat(CHEAP_MODEL, CONFLICT_SYSTEM, content, 512);
+    const result = this.parseJson<ConflictResult & { supersededId: string | null }>(response.text);
     return {
       outcome: result.outcome,
       reasoning: result.reasoning,
@@ -162,7 +143,7 @@ export class ClaudeClient {
     };
   }
 
-  /** Compare a diff against project conventions, returning per-convention violation results (Haiku). */
+  /** Compare a diff against project conventions, returning per-convention violation results. */
   async compareWithConventions(
     diff: string,
     conventions: MemoryEntry[]
@@ -180,47 +161,46 @@ export class ClaudeClient {
       details: e.details?.slice(0, 500),
     }));
     const content = `Diff:\n${diff.slice(0, DIFF_MAX_CHARS)}\n\nConventions:\n${JSON.stringify(conventionList)}`;
-    const response = await this.anthropic.messages.create({
-      model: HAIKU_MODEL,
-      max_tokens: 1024,
-      system: VIOLATION_SYSTEM,
-      messages: [{ role: 'user', content }],
-    });
-    this.logUsage('compareWithConventions', response.usage);
-    return this.parseJson(this.extractText(response));
+    const response = await this.chat(CHEAP_MODEL, VIOLATION_SYSTEM, content, 1024);
+    return this.parseJson(response.text);
   }
 
-  /** Check if a memory entry has become stale given updated file content (Haiku). */
+  /** Check if a memory entry has become stale given updated file content. */
   async checkStaleness(
     entry: MemoryEntry,
     currentFileContent: string
   ): Promise<StalenessResult> {
     const content = `Memory entry:\n${JSON.stringify({ title: entry.title, summary: entry.summary, details: entry.details })}\n\nCurrent file content:\n${currentFileContent.slice(0, DIFF_MAX_CHARS)}`;
-    const response = await this.anthropic.messages.create({
-      model: HAIKU_MODEL,
-      max_tokens: 256,
-      system: STALENESS_SYSTEM,
-      messages: [{ role: 'user', content }],
-    });
-    this.logUsage('checkStaleness', response.usage);
-    return this.parseJson<StalenessResult>(this.extractText(response));
+    const response = await this.chat(CHEAP_MODEL, STALENESS_SYSTEM, content, 256);
+    return this.parseJson<StalenessResult>(response.text);
   }
 
-  private extractText(response: Anthropic.Message): string {
-    const block = response.content.find((b) => b.type === 'text');
-    if (!block || block.type !== 'text') throw new Error('No text block in Claude response');
-    return block.text;
+  private async chat(
+    model: string,
+    system: string,
+    userContent: string,
+    maxTokens: number
+  ): Promise<{ text: string; inputTokens: number; outputTokens: number }> {
+    const completion = await this.client.chat.completions.create({
+      model,
+      max_tokens: maxTokens,
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: userContent },
+      ],
+    });
+    const text = completion.choices[0]?.message?.content ?? '';
+    const inputTokens = completion.usage?.prompt_tokens ?? 0;
+    const outputTokens = completion.usage?.completion_tokens ?? 0;
+    this.logger.info(
+      { model, method: 'chat', inputTokens, outputTokens },
+      'deepseek token usage'
+    );
+    return { text, inputTokens, outputTokens };
   }
 
   private parseJson<T>(text: string): T {
     const stripped = text.replace(/^```(?:json)?\s*/m, '').replace(/\s*```$/m, '').trim();
     return JSON.parse(stripped) as T;
-  }
-
-  private logUsage(method: string, usage: Anthropic.Usage): void {
-    this.logger.info(
-      { method, inputTokens: usage.input_tokens, outputTokens: usage.output_tokens },
-      'claude-client token usage'
-    );
   }
 }

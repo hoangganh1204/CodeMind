@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Logger } from '@codemind/shared';
 import { DEFAULT_CONFIDENCE_THRESHOLD, TOP_K_SEARCH } from '@codemind/shared';
 import type { CommitEvent, PrEvent, MemoryEntry } from '@codemind/shared';
-import type { ClaudeClient } from '../infrastructure/claude-client';
+import type { ClaudeClient } from '../infrastructure/claude-client.js';
 
 /** Minimal port for the semantic memory store (satisfied by MemwalAdapter). */
 export interface MemoryStorePort {

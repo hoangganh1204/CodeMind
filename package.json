@@ -7,6 +7,9 @@
     "pnpm": ">=9.0.0"
   },
   "scripts": {
+    "dev": "pnpm build && concurrently --names \"api,dashboard\" --prefix-colors \"cyan,magenta\" \"pnpm dev:api\" \"pnpm dev:dashboard\"",
+    "dev:api": "env $(cat .env | grep -v '^#' | xargs) node packages/agent-core/dist/main.js",
+    "dev:dashboard": "pnpm --filter @codemind/dashboard dev",
     "build": "pnpm -r build",
     "lint": "pnpm -r lint",
     "test": "vitest run --passWithNoTests",
@@ -17,6 +20,7 @@
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
     "@vitest/coverage-v8": "^2.0.0",
+    "concurrently": "^9.2.1",
     "eslint": "^8.57.0",
     "prettier": "^3.3.0",
     "typescript": "^5.4.0",

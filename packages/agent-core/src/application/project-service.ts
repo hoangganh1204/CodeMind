@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Logger } from '@codemind/shared';
 import type { Project, VisibilityMode } from '@codemind/shared';
 import type { Member, MemberRole } from '@codemind/shared';
-import type { SqliteCache } from '../infrastructure/sqlite-cache';
+import type { SqliteCache } from '../infrastructure/sqlite-cache.js';
 
 // ── Error ────────────────────────────────────────────────────────────────────
 

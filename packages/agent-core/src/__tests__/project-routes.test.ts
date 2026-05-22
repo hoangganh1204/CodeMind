@@ -3,9 +3,9 @@ import Fastify from 'fastify';
 import jwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
-import { SqliteCache } from '../infrastructure/sqlite-cache';
-import { ProjectService } from '../application/project-service';
-import { createProjectRoutes } from '../interfaces/http/project-routes';
+import { SqliteCache } from '../infrastructure/sqlite-cache.js';
+import { ProjectService } from '../application/project-service.js';
+import { createProjectRoutes } from '../interfaces/http/project-routes.js';
 
 const JWT_SECRET = 'test-jwt-secret';
 const OWNER = '0x' + 'a'.repeat(64);

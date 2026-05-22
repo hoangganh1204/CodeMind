@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { MemoryService } from '../application/memory-service';
-import type { MemoryStorePort } from '../application/reasoner';
-import { SqliteCache } from '../infrastructure/sqlite-cache';
+import { MemoryService } from '../application/memory-service.js';
+import type { MemoryStorePort } from '../application/reasoner.js';
+import { SqliteCache } from '../infrastructure/sqlite-cache.js';
 import type { Logger } from '@codemind/shared';
 import type { MemoryEntry } from '@codemind/shared';
 

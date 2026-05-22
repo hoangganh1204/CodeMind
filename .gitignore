@@ -9,3 +9,5 @@ coverage/
 .DS_Store
 *.key
 data/
+packages/dashboard/next-env.d.ts
+packages/dashboard/tsconfig.tsbuildinfo

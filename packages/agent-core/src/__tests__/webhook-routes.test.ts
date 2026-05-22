@@ -3,8 +3,8 @@ import { createHmac } from 'node:crypto';
 import Fastify from 'fastify';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
-import { createWebhookRoutes } from '../interfaces/http/webhook-routes';
-import { EventQueue } from '../application/event-queue';
+import { createWebhookRoutes } from '../interfaces/http/webhook-routes.js';
+import { EventQueue } from '../application/event-queue.js';
 import type { Logger } from '@codemind/shared';
 
 const WEBHOOK_SECRET = 'test-webhook-secret';

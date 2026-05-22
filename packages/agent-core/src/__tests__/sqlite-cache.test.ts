@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { SqliteCache } from '../infrastructure/sqlite-cache';
-import type { CachedMemoryEntry, AuditLogRow } from '../infrastructure/sqlite-cache';
+import { SqliteCache } from '../infrastructure/sqlite-cache.js';
+import type { CachedMemoryEntry, AuditLogRow } from '../infrastructure/sqlite-cache.js';
 
 function makeEntry(overrides: Partial<CachedMemoryEntry> = {}): CachedMemoryEntry {
   return {

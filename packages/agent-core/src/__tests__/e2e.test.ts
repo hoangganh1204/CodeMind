@@ -6,15 +6,15 @@ import Fastify from 'fastify';
 import jwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
-import { SqliteCache } from '../infrastructure/sqlite-cache';
-import { MemoryService } from '../application/memory-service';
-import { EventQueue } from '../application/event-queue';
-import { Reasoner } from '../application/reasoner';
-import { StalenessChecker } from '../application/staleness-checker';
-import { createProjectRoutes } from '../interfaces/http/project-routes';
-import { createMemoryRoutes } from '../interfaces/http/memory-routes';
-import { createWebhookRoutes } from '../interfaces/http/webhook-routes';
-import type { MemoryStorePort } from '../application/reasoner';
+import { SqliteCache } from '../infrastructure/sqlite-cache.js';
+import { MemoryService } from '../application/memory-service.js';
+import { EventQueue } from '../application/event-queue.js';
+import { Reasoner } from '../application/reasoner.js';
+import { StalenessChecker } from '../application/staleness-checker.js';
+import { createProjectRoutes } from '../interfaces/http/project-routes.js';
+import { createMemoryRoutes } from '../interfaces/http/memory-routes.js';
+import { createWebhookRoutes } from '../interfaces/http/webhook-routes.js';
+import type { MemoryStorePort } from '../application/reasoner.js';
 import type { MemoryEntry } from '@codemind/shared';
 
 // ── Constants ────────────────────────────────────────────────────────────────

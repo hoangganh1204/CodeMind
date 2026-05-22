@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { Reasoner } from '../application/reasoner';
-import type { MemoryStorePort } from '../application/reasoner';
-import type { ClaudeClient } from '../infrastructure/claude-client';
+import { Reasoner } from '../application/reasoner.js';
+import type { MemoryStorePort } from '../application/reasoner.js';
+import type { ClaudeClient } from '../infrastructure/claude-client.js';
 import type { Logger } from '@codemind/shared';
 import type { CommitEvent } from '@codemind/shared';
 

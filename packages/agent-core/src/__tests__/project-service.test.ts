@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { ProjectService, ProjectServiceError } from '../application/project-service';
-import { SqliteCache } from '../infrastructure/sqlite-cache';
+import { ProjectService, ProjectServiceError } from '../application/project-service.js';
+import { SqliteCache } from '../infrastructure/sqlite-cache.js';
 import type { Logger } from '@codemind/shared';
 
 const OWNER = '0x' + 'a'.repeat(64);

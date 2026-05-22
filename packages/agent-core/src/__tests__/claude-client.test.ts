@@ -1,11 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import Anthropic from '@anthropic-ai/sdk';
-import { ClaudeClient } from '../infrastructure/claude-client';
+import OpenAI from 'openai';
+import { ClaudeClient } from '../infrastructure/claude-client.js';
 import type { Logger } from '@codemind/shared';
 import type { MemoryEntry } from '@codemind/shared';
 
-// Hoist the mock so it replaces the SDK before any imports execute
-vi.mock('@anthropic-ai/sdk');
+vi.mock('openai');
 
 const mockCreate = vi.fn();
 
@@ -16,17 +15,20 @@ const mockLogger: Logger = {
   debug: vi.fn(),
 } as unknown as Logger;
 
-function makeMessage(jsonPayload: unknown): Anthropic.Message {
+function makeCompletion(jsonPayload: unknown): OpenAI.Chat.ChatCompletion {
   return {
-    id: 'msg-test',
-    type: 'message',
-    role: 'assistant',
-    model: 'test',
-    stop_reason: 'end_turn',
-    stop_sequence: null,
-    content: [{ type: 'text', text: JSON.stringify(jsonPayload) }],
-    usage: { input_tokens: 50, output_tokens: 20 },
-  } as unknown as Anthropic.Message;
+    id: 'chatcmpl-test',
+    object: 'chat.completion',
+    created: 0,
+    model: 'deepseek-chat',
+    choices: [{
+      index: 0,
+      message: { role: 'assistant', content: JSON.stringify(jsonPayload), refusal: null },
+      finish_reason: 'stop',
+      logprobs: null,
+    }],
+    usage: { prompt_tokens: 50, completion_tokens: 20, total_tokens: 70 },
+  } as unknown as OpenAI.Chat.ChatCompletion;
 }
 
 function makeEntry(overrides: Partial<MemoryEntry> = {}): MemoryEntry {
@@ -54,16 +56,16 @@ describe('ClaudeClient', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(Anthropic).mockImplementation(
-      () => ({ messages: { create: mockCreate } }) as unknown as Anthropic
+    vi.mocked(OpenAI).mockImplementation(
+      () => ({ chat: { completions: { create: mockCreate } } }) as unknown as OpenAI
     );
     client = new ClaudeClient(mockLogger, { apiKey: 'test-key', maxRetries: 0 });
   });
 
   describe('classify()', () => {
-    it('returns classification result from Haiku', async () => {
+    it('returns classification result', async () => {
       mockCreate.mockResolvedValue(
-        makeMessage({ isSignificant: true, category: 'convention', confidence: 0.92 })
+        makeCompletion({ isSignificant: true, category: 'convention', confidence: 0.92 })
       );
 
       const result = await client.classify(
@@ -78,54 +80,57 @@ describe('ClaudeClient', () => {
 
     it('logs token usage without leaking content', async () => {
       mockCreate.mockResolvedValue(
-        makeMessage({ isSignificant: false, category: 'convention', confidence: 0.1 })
+        makeCompletion({ isSignificant: false, category: 'convention', confidence: 0.1 })
       );
 
       await client.classify('fix typo', '');
 
       expect(mockLogger.info).toHaveBeenCalledWith(
-        expect.objectContaining({ method: 'classify', inputTokens: 50, outputTokens: 20 }),
-        'claude-client token usage'
+        expect.objectContaining({ inputTokens: 50, outputTokens: 20 }),
+        'deepseek token usage'
       );
     });
 
-    it('uses the Haiku model', async () => {
+    it('uses deepseek-chat model', async () => {
       mockCreate.mockResolvedValue(
-        makeMessage({ isSignificant: false, category: 'convention', confidence: 0.1 })
+        makeCompletion({ isSignificant: false, category: 'convention', confidence: 0.1 })
       );
       await client.classify('msg', 'diff');
       expect(mockCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ model: 'claude-haiku-4-5' })
+        expect.objectContaining({ model: 'deepseek-chat' })
       );
     });
 
     it('truncates very large diffs to 8000 chars', async () => {
       mockCreate.mockResolvedValue(
-        makeMessage({ isSignificant: true, category: 'bug_fix', confidence: 0.8 })
+        makeCompletion({ isSignificant: true, category: 'bug_fix', confidence: 0.8 })
       );
       const largeDiff = 'x'.repeat(20_000);
       await client.classify('msg', largeDiff);
 
-      const calledContent: string = mockCreate.mock.calls[0][0].messages[0].content;
-      expect(calledContent.length).toBeLessThan(20_000);
+      // user message is messages[1] (messages[0] is system)
+      const userMsg: string = mockCreate.mock.calls[0][0].messages[1].content;
+      expect(userMsg.length).toBeLessThan(20_000);
     });
 
     it('handles JSON wrapped in markdown code fences', async () => {
-      const message = {
-        ...makeMessage({}),
-        content: [{ type: 'text', text: '```json\n{"isSignificant":true,"category":"tech_debt","confidence":0.75}\n```' }],
-      } as unknown as Anthropic.Message;
-      mockCreate.mockResolvedValue(message);
+      const raw = '```json\n{"isSignificant":true,"category":"tech_debt","confidence":0.75}\n```';
+      mockCreate.mockResolvedValue({
+        ...makeCompletion({}),
+        choices: [{ index: 0, message: { role: 'assistant', content: raw }, finish_reason: 'stop', logprobs: null }],
+      } as unknown as OpenAI.Chat.ChatCompletion);
 
       const result = await client.classify('refactor', 'diff');
       expect(result.isSignificant).toBe(true);
       expect(result.category).toBe('tech_debt');
     });
 
-    it('throws when response has no text block', async () => {
-      const message = { ...makeMessage({}), content: [] } as unknown as Anthropic.Message;
-      mockCreate.mockResolvedValue(message);
-      await expect(client.classify('msg', 'diff')).rejects.toThrow('No text block');
+    it('throws when response has no content', async () => {
+      mockCreate.mockResolvedValue({
+        ...makeCompletion({}),
+        choices: [],
+      } as unknown as OpenAI.Chat.ChatCompletion);
+      await expect(client.classify('msg', 'diff')).rejects.toThrow();
     });
   });
 
@@ -138,42 +143,38 @@ describe('ClaudeClient', () => {
       tags: ['bps', 'smart-contract'],
     };
 
-    it('returns extraction result from Opus', async () => {
-      mockCreate.mockResolvedValue(makeMessage(extraction));
+    it('returns extraction result', async () => {
+      mockCreate.mockResolvedValue(makeCompletion(extraction));
 
-      const result = await client.extractKnowledge(
-        'Use lr_bps * 1e4',
-        'diff content',
-        'convention'
-      );
+      const result = await client.extractKnowledge('Use lr_bps * 1e4', 'diff content', 'convention');
 
       expect(result.title).toBe('Scale lr_bps x1e4');
       expect(result.relatedFiles).toEqual(['src/utils/pricing.ts']);
       expect(result.tags).toEqual(['bps', 'smart-contract']);
     });
 
-    it('uses the Opus model', async () => {
-      mockCreate.mockResolvedValue(makeMessage(extraction));
+    it('uses deepseek-chat model', async () => {
+      mockCreate.mockResolvedValue(makeCompletion(extraction));
       await client.extractKnowledge('msg', 'diff', 'architectural_decision');
       expect(mockCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ model: 'claude-opus-4-6' })
+        expect.objectContaining({ model: 'deepseek-chat' })
       );
     });
 
     it('includes category in user message', async () => {
-      mockCreate.mockResolvedValue(makeMessage(extraction));
+      mockCreate.mockResolvedValue(makeCompletion(extraction));
       await client.extractKnowledge('msg', 'diff', 'bug_fix');
 
-      const userContent: string = mockCreate.mock.calls[0][0].messages[0].content;
-      expect(userContent).toContain('bug_fix');
+      const userMsg: string = mockCreate.mock.calls[0][0].messages[1].content;
+      expect(userMsg).toContain('bug_fix');
     });
 
     it('logs token usage', async () => {
-      mockCreate.mockResolvedValue(makeMessage(extraction));
+      mockCreate.mockResolvedValue(makeCompletion(extraction));
       await client.extractKnowledge('msg', 'diff', 'convention');
       expect(mockLogger.info).toHaveBeenCalledWith(
-        expect.objectContaining({ method: 'extractKnowledge' }),
-        'claude-client token usage'
+        expect.objectContaining({ inputTokens: 50, outputTokens: 20 }),
+        'deepseek token usage'
       );
     });
   });
@@ -181,7 +182,7 @@ describe('ClaudeClient', () => {
   describe('detectConflict()', () => {
     it('returns no_conflict when no overlap', async () => {
       mockCreate.mockResolvedValue(
-        makeMessage({ outcome: 'no_conflict', reasoning: 'Unique knowledge', supersededId: null })
+        makeCompletion({ outcome: 'no_conflict', reasoning: 'Unique knowledge', supersededId: null })
       );
 
       const result = await client.detectConflict(makeEntry(), [makeEntry({ id: 'other' })]);
@@ -191,7 +192,7 @@ describe('ClaudeClient', () => {
 
     it('returns update with supersededId', async () => {
       mockCreate.mockResolvedValue(
-        makeMessage({ outcome: 'update', reasoning: 'Extends old entry', supersededId: 'old-id' })
+        makeCompletion({ outcome: 'update', reasoning: 'Extends old entry', supersededId: 'old-id' })
       );
 
       const result = await client.detectConflict(makeEntry(), [makeEntry({ id: 'old-id' })]);
@@ -201,40 +202,39 @@ describe('ClaudeClient', () => {
 
     it('returns contradict when entries conflict', async () => {
       mockCreate.mockResolvedValue(
-        makeMessage({ outcome: 'contradict', reasoning: 'Contradicting conventions', supersededId: null })
+        makeCompletion({ outcome: 'contradict', reasoning: 'Contradicting conventions', supersededId: null })
       );
 
       const result = await client.detectConflict(makeEntry(), [makeEntry({ id: 'x' })]);
       expect(result.outcome).toBe('contradict');
     });
 
-    it('uses Haiku model', async () => {
+    it('uses deepseek-chat model', async () => {
       mockCreate.mockResolvedValue(
-        makeMessage({ outcome: 'no_conflict', reasoning: 'ok', supersededId: null })
+        makeCompletion({ outcome: 'no_conflict', reasoning: 'ok', supersededId: null })
       );
       await client.detectConflict(makeEntry(), []);
       expect(mockCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ model: 'claude-haiku-4-5' })
+        expect.objectContaining({ model: 'deepseek-chat' })
       );
     });
 
     it('only sends key fields of existing entries (not full objects)', async () => {
       mockCreate.mockResolvedValue(
-        makeMessage({ outcome: 'no_conflict', reasoning: 'ok', supersededId: null })
+        makeCompletion({ outcome: 'no_conflict', reasoning: 'ok', supersededId: null })
       );
       await client.detectConflict(makeEntry(), [makeEntry()]);
 
-      const userContent: string = mockCreate.mock.calls[0][0].messages[0].content;
-      // Should contain id/title/summary/category but not blob_id or created_by
-      expect(userContent).toContain('"id"');
-      expect(userContent).not.toContain('"created_by"');
+      const userMsg: string = mockCreate.mock.calls[0][0].messages[1].content;
+      expect(userMsg).toContain('"id"');
+      expect(userMsg).not.toContain('"created_by"');
     });
   });
 
   describe('checkStaleness()', () => {
     it('returns isStale=false when code still matches', async () => {
       mockCreate.mockResolvedValue(
-        makeMessage({ isStale: false, reasoning: 'Pattern still present in code' })
+        makeCompletion({ isStale: false, reasoning: 'Pattern still present in code' })
       );
 
       const result = await client.checkStaleness(
@@ -247,7 +247,7 @@ describe('ClaudeClient', () => {
 
     it('returns isStale=true when code has changed', async () => {
       mockCreate.mockResolvedValue(
-        makeMessage({ isStale: true, reasoning: 'Code now uses floating-point, not bps scaling' })
+        makeCompletion({ isStale: true, reasoning: 'Code now uses floating-point, not bps scaling' })
       );
 
       const result = await client.checkStaleness(
@@ -257,30 +257,30 @@ describe('ClaudeClient', () => {
       expect(result.isStale).toBe(true);
     });
 
-    it('uses Haiku model', async () => {
-      mockCreate.mockResolvedValue(makeMessage({ isStale: false, reasoning: 'ok' }));
+    it('uses deepseek-chat model', async () => {
+      mockCreate.mockResolvedValue(makeCompletion({ isStale: false, reasoning: 'ok' }));
       await client.checkStaleness(makeEntry(), 'code content');
       expect(mockCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ model: 'claude-haiku-4-5' })
+        expect.objectContaining({ model: 'deepseek-chat' })
       );
     });
 
     it('logs token usage', async () => {
-      mockCreate.mockResolvedValue(makeMessage({ isStale: false, reasoning: 'ok' }));
+      mockCreate.mockResolvedValue(makeCompletion({ isStale: false, reasoning: 'ok' }));
       await client.checkStaleness(makeEntry(), 'content');
       expect(mockLogger.info).toHaveBeenCalledWith(
-        expect.objectContaining({ method: 'checkStaleness' }),
-        'claude-client token usage'
+        expect.objectContaining({ inputTokens: 50, outputTokens: 20 }),
+        'deepseek token usage'
       );
     });
 
     it('truncates very large file content', async () => {
-      mockCreate.mockResolvedValue(makeMessage({ isStale: false, reasoning: 'ok' }));
+      mockCreate.mockResolvedValue(makeCompletion({ isStale: false, reasoning: 'ok' }));
       const largeContent = 'y'.repeat(20_000);
       await client.checkStaleness(makeEntry(), largeContent);
 
-      const userContent: string = mockCreate.mock.calls[0][0].messages[0].content;
-      expect(userContent.length).toBeLessThan(20_000);
+      const userMsg: string = mockCreate.mock.calls[0][0].messages[1].content;
+      expect(userMsg.length).toBeLessThan(20_000);
     });
   });
 });

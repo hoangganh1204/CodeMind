@@ -1,8 +1,8 @@
 // T083: Unit tests for StalenessChecker
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { StalenessChecker } from '../application/staleness-checker';
-import { SqliteCache } from '../infrastructure/sqlite-cache';
+import { StalenessChecker } from '../application/staleness-checker.js';
+import { SqliteCache } from '../infrastructure/sqlite-cache.js';
 
 const STALE_CUTOFF = Date.now() - 31 * 86_400_000; // 31 days ago — definitely stale
 const FRESH_TS = Date.now() - 1 * 86_400_000;        // 1 day ago — still fresh

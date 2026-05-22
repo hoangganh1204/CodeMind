@@ -4,8 +4,8 @@ import { randomUUID } from 'node:crypto';
 import type { Logger } from '@codemind/shared';
 import { STALE_THRESHOLD_DAYS } from '@codemind/shared';
 import type { MemoryEntry } from '@codemind/shared';
-import type { SqliteCache, CachedMemoryEntry } from '../infrastructure/sqlite-cache';
-import type { ClaudeClient } from '../infrastructure/claude-client';
+import type { SqliteCache, CachedMemoryEntry } from '../infrastructure/sqlite-cache.js';
+import type { ClaudeClient } from '../infrastructure/claude-client.js';
 
 /** Port for fetching file content from a repository (implemented by OctokitClient). */
 export interface FileContentPort {

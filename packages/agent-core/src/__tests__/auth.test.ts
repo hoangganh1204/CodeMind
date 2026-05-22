@@ -7,10 +7,10 @@ import {
   isValidWallet,
   buildSignMessage,
   verifySuiSignature,
-} from '../interfaces/http/auth-routes';
-import type { NonceStore } from '../interfaces/http/auth-routes';
-import { authenticate, requireRole } from '../interfaces/http/middleware';
-import { SqliteCache } from '../infrastructure/sqlite-cache';
+} from '../interfaces/http/auth-routes.js';
+import type { NonceStore } from '../interfaces/http/auth-routes.js';
+import { authenticate, requireRole } from '../interfaces/http/middleware.js';
+import { SqliteCache } from '../infrastructure/sqlite-cache.js';
 
 // ---------- helpers ----------
 

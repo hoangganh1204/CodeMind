@@ -1,8 +1,9 @@
 import type { Logger } from '@codemind/shared';
 import { AGENT_POLL_INTERVAL_MS } from '@codemind/shared';
-import type { EventQueue } from './event-queue';
-import type { Reasoner } from './reasoner';
-import type { MemoryService } from './memory-service';
+import type { EventQueue } from './event-queue.js';
+import type { Reasoner } from './reasoner.js';
+import type { MemoryService } from './memory-service.js';
+import type { OctokitClient } from '../infrastructure/octokit-client.js';
 
 /**
  * Per-project agent loop: polls the EventQueue every AGENT_POLL_INTERVAL_MS,
@@ -19,6 +20,7 @@ export class AgentLoop {
     private readonly reasoner: Reasoner,
     private readonly memoryService: MemoryService,
     private readonly logger: Logger,
+    private readonly octokit: OctokitClient,
     private readonly pollInterval = AGENT_POLL_INTERVAL_MS
   ) {}
 
@@ -50,12 +52,20 @@ export class AgentLoop {
 
     try {
       if (event.type === 'commit') {
+        // Fetch real diff if webhook left it empty
+        if (!event.diff) {
+          const [owner, repo] = event.repo.split('/');
+          try {
+            event.diff = await this.octokit.fetchCommitDiff(owner, repo, event.commit_sha);
+          } catch (err) {
+            this.logger.warn({ err, sha: event.commit_sha }, 'agent-loop: failed to fetch diff, proceeding without it');
+          }
+        }
         const result = await this.reasoner.processCommitEvent(event);
         if (result) {
           await this.memoryService.saveEntry(result.entry, result.supersedes);
         }
       }
-      // pull_request events handled in Phase 5 (PR Review Agent — T079)
     } catch (err) {
       this.logger.error(
         { err, eventType: event.type },

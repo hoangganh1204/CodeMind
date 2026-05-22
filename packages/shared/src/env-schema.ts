@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 const EnvSchema = z.object({
   // Required
-  ANTHROPIC_API_KEY: z.string().min(1, 'ANTHROPIC_API_KEY is required'),
+  DEEPSEEK_API_KEY: z.string().min(1, 'DEEPSEEK_API_KEY is required'),
   GITHUB_WEBHOOK_SECRET: z.string().min(1, 'GITHUB_WEBHOOK_SECRET is required'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   MEMWAL_DELEGATE_KEY: z.string().min(1, 'MEMWAL_DELEGATE_KEY is required'),
@@ -35,6 +35,7 @@ const EnvSchema = z.object({
   CONFIDENCE_THRESHOLD: z.coerce.number().min(0).max(1).default(0.7),
   SQLITE_PATH: z.string().default('./data/codemind.db'),
   ALLOWED_ORIGINS: z.string().default('http://localhost:3000'),
+  GITHUB_TOKEN: z.string().optional(),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

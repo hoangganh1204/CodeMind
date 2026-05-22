@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import type { AgentEvent } from '@codemind/shared';
-import type { EventQueue } from '../../application/event-queue';
+import type { EventQueue } from '../../application/event-queue.js';
 
 const WEBHOOK_RATE_LIMIT = { max: 100, timeWindow: '1 minute' };
 
@@ -97,6 +97,31 @@ export function createWebhookRoutes(queue: EventQueue, webhookSecret: string) {
         }
 
         return reply.send({ queued: false, reason: 'Unsupported event type or empty payload' });
+      }
+    );
+
+    // Local git hook endpoint — no HMAC, uses JWT auth instead
+    app.post<{ Params: { projectId: string }; Body: { commit_sha: string; commit_message: string; author_name: string; repo: string; files_changed: string } }>(
+      '/local/:projectId',
+      { config: { rateLimit: WEBHOOK_RATE_LIMIT } },
+      async (request, reply) => {
+        const { projectId } = request.params;
+        const { commit_sha, commit_message, author_name, repo, files_changed } = request.body;
+
+        const agentEvent: AgentEvent = {
+          type: 'commit',
+          project_id: projectId,
+          repo: repo ?? 'local',
+          commit_sha,
+          commit_message,
+          author_name: author_name ?? 'unknown',
+          diff: '',
+          files_changed: files_changed ? files_changed.split(',').filter(Boolean) : [],
+          timestamp: Date.now(),
+        };
+
+        queue.enqueue(agentEvent);
+        return reply.status(202).send({ queued: true });
       }
     );
   };

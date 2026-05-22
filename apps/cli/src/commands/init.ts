@@ -5,6 +5,7 @@ import type { Command } from 'commander';
 import { saveConfig, configExists, CONFIG_PATH } from '../config';
 import { apiFetch, CliApiError } from '../api';
 import { header, step, success, fail, info, divider, color } from '../ui';
+import { installGitHook } from './hook';
 
 function prompt(rl: ReturnType<typeof createInterface>, question: string): Promise<string> {
   return new Promise((resolve) => rl.question(question, resolve));
@@ -81,6 +82,7 @@ export function registerInit(program: Command): void {
           info(`Project ID: ${color.cyan(projectId)}`);
 
           saveConfig({ project_id: projectId, api_url: apiUrl, jwt_token: token || undefined });
+          try { installGitHook(); success('Git post-commit hook installed.'); } catch { info('Skipped git hook (not a git repo).'); }
           divider();
           success(`Config saved to ${CONFIG_PATH}`);
           console.log();

@@ -1,21 +1,33 @@
-// T076: OctokitClient — fetchPrDiff + postReviewComment via GitHub REST API
-
 import { Octokit } from '@octokit/rest';
 import type { Logger } from '@codemind/shared';
 
 export interface OctokitClientConfig {
-  auth: string; // GitHub PAT
+  auth?: string; // GitHub PAT (optional — unauthenticated for public repos)
 }
 
-/** Thin wrapper around @octokit/rest for PR review operations. */
+/** Thin wrapper around @octokit/rest for PR review and file content operations. */
 export class OctokitClient {
   private readonly octokit: Octokit;
 
   constructor(
-    config: OctokitClientConfig,
-    private readonly logger: Logger
+    private readonly logger: Logger,
+    config: OctokitClientConfig = {}
   ) {
     this.octokit = new Octokit({ auth: config.auth });
+  }
+
+  /**
+   * Fetch the unified diff for a commit SHA.
+   */
+  async fetchCommitDiff(owner: string, repo: string, sha: string): Promise<string> {
+    this.logger.info({ owner, repo, sha }, 'octokit: fetching commit diff');
+    const response = await this.octokit.request('GET /repos/{owner}/{repo}/commits/{ref}', {
+      owner,
+      repo,
+      ref: sha,
+      headers: { accept: 'application/vnd.github.v3.diff' },
+    });
+    return String(response.data);
   }
 
   /**
@@ -57,6 +69,27 @@ export class OctokitClient {
       body,
       event: 'COMMENT',
     });
+  }
+
+  /**
+   * Fetch file content at a specific ref (branch/commit/tag).
+   * Returns null if the file does not exist.
+   */
+  async fetchFileContent(
+    owner: string,
+    repo: string,
+    path: string,
+    ref?: string
+  ): Promise<string | null> {
+    try {
+      const response = await this.octokit.repos.getContent({ owner, repo, path, ref });
+      const data = response.data as { content?: string; encoding?: string };
+      if (!data.content || data.encoding !== 'base64') return null;
+      return Buffer.from(data.content, 'base64').toString('utf-8');
+    } catch (err: unknown) {
+      if ((err as { status?: number }).status === 404) return null;
+      throw err;
+    }
   }
 
   /**

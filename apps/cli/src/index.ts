@@ -8,6 +8,8 @@ import { registerInit } from './commands/init';
 import { registerSave } from './commands/save';
 import { registerSearch } from './commands/search';
 import { registerStatus } from './commands/status';
+import { registerRemember } from './commands/remember';
+import { registerAsk } from './commands/ask';
 
 // Read version from package.json
 let version = '0.1.0';
@@ -47,6 +49,8 @@ registerInit(program);
 registerSave(program);
 registerSearch(program);
 registerStatus(program);
+registerRemember(program);
+registerAsk(program);
 
 // Show help when no command given
 if (process.argv.length < 3) {

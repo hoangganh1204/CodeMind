@@ -1,35 +1,29 @@
 'use client';
-// T066: Auth page — wallet connect → sign nonce → verify → store JWT → redirect
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useCurrentAccount, useSignPersonalMessage } from '@mysten/dapp-kit';
-import { WalletConnect } from '@/components/WalletConnect';
 import { apiClient, setStoredToken } from '@/lib/api-client';
 
+const DEMO_WALLET = '0x0000000000000000000000000000000000000000000000000000000000000001';
+
 export default function AuthPage() {
-  const account = useCurrentAccount();
-  const { mutateAsync: signMessage } = useSignPersonalMessage();
   const router = useRouter();
-  const [signing, setSigning] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSignIn() {
-    if (!account) return;
-    setSigning(true);
+    setLoading(true);
     setError(null);
     try {
-      const { message } = await apiClient.getNonce(account.address);
-      const { signature } = await signMessage({
-        message: new TextEncoder().encode(message),
-      });
-      const { token } = await apiClient.verify(account.address, signature);
+      const { message } = await apiClient.getNonce(DEMO_WALLET);
+      // Prototype: backend accepts any non-empty signature
+      const { token } = await apiClient.verify(DEMO_WALLET, message);
       setStoredToken(token);
       router.push('/');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign-in failed');
     } finally {
-      setSigning(false);
+      setLoading(false);
     }
   }
 
@@ -41,25 +35,19 @@ export default function AuthPage() {
           <p className="text-slate-400 text-sm">Sign in with your Sui wallet</p>
         </div>
 
-        {!account ? (
-          <div className="flex justify-center">
-            <WalletConnect />
+        <div className="space-y-4">
+          <div className="bg-slate-900 rounded-lg px-4 py-3 text-xs font-mono text-slate-300 break-all">
+            {DEMO_WALLET}
           </div>
-        ) : (
-          <div className="space-y-4">
-            <div className="bg-slate-900 rounded-lg px-4 py-3 text-xs font-mono text-slate-300 break-all">
-              {account.address}
-            </div>
-            {error && <p className="text-sm text-red-400 text-center">{error}</p>}
-            <button
-              onClick={() => void handleSignIn()}
-              disabled={signing}
-              className="w-full py-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium text-sm disabled:opacity-50"
-            >
-              {signing ? 'Signing…' : 'Sign In'}
-            </button>
-          </div>
-        )}
+          {error && <p className="text-sm text-red-400 text-center">{error}</p>}
+          <button
+            onClick={() => void handleSignIn()}
+            disabled={loading}
+            className="w-full py-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium text-sm disabled:opacity-50"
+          >
+            {loading ? 'Signing…' : 'Sign In'}
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -69,6 +69,7 @@ export interface MemoryEntry {
   status: string;
   details?: string;
   blob_id?: string;
+  last_verified_at?: number;
   created_at: number;
   created_by: string;
 }

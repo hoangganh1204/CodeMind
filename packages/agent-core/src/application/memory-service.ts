@@ -74,12 +74,20 @@ export class MemoryService {
 
   /** Save a new entry to MemWal + SQLite. Optionally mark an older entry as superseded. */
   async saveEntry(entry: MemoryEntry, supersedes?: string): Promise<MemoryEntry> {
-    // 1. Persist to MemWal (canonical semantic store)
-    const stored = await this.memoryStore.save(JSON.stringify(entry), entry.project_id);
-    const savedEntry: MemoryEntry = { ...entry, blob_id: stored.blobId };
+    // 1. Cache in SQLite immediately so the entry is always visible in the dashboard,
+    //    even if the MemWal/Walrus save times out or fails.
+    this.db.cacheEntry(entryToCached(entry));
 
-    // 2. Cache in SQLite for structured queries
-    this.db.cacheEntry(entryToCached(savedEntry));
+    // 2. Persist to MemWal (canonical semantic store); update blob_id on success.
+    let savedEntry: MemoryEntry = entry;
+    try {
+      const stored = await this.memoryStore.save(JSON.stringify(entry), entry.project_id);
+      savedEntry = { ...entry, blob_id: stored.blobId };
+      // Patch blob_id into SQLite now that we have it
+      this.db.cacheEntry(entryToCached(savedEntry));
+    } catch (err) {
+      this.logger.warn({ err, id: entry.id }, 'memory-service: MemWal save failed, entry cached in SQLite without blob_id');
+    }
 
     // 3. Mark old entry as superseded
     if (supersedes) {
@@ -88,9 +96,9 @@ export class MemoryService {
       if (old) {
         this.db.cacheEntry({
           ...old,
-          superseded_by: entry.id,
+          superseded_by: savedEntry.id,
           updated_at: Date.now(),
-          updated_by: entry.updated_by,
+          updated_by: savedEntry.updated_by,
         });
       }
     }
@@ -98,16 +106,16 @@ export class MemoryService {
     // 4. Audit
     this.db.logAction({
       id: randomUUID(),
-      project_id: entry.project_id,
+      project_id: savedEntry.project_id,
       action: 'memory.create',
-      actor_wallet: entry.created_by,
+      actor_wallet: savedEntry.created_by,
       target_type: 'memory',
-      target_id: entry.id,
-      after_state: JSON.stringify({ title: entry.title, status: entry.status }),
+      target_id: savedEntry.id,
+      after_state: JSON.stringify({ title: savedEntry.title, status: savedEntry.status }),
       timestamp: Date.now(),
     });
 
-    this.logger.info({ id: entry.id, project: entry.project_id }, 'memory-service: entry saved');
+    this.logger.info({ id: savedEntry.id, project: savedEntry.project_id, hasBlobId: !!savedEntry.blob_id }, 'memory-service: entry saved');
     return savedEntry;
   }
 

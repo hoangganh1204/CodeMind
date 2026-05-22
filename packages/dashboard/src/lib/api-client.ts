@@ -236,7 +236,7 @@ export class ApiClient {
   async verifyMemory(projectId: string, entryId: string): Promise<MemoryEntry> {
     return this.request<MemoryEntry>(
       `/api/v1/projects/${projectId}/memory/${entryId}/verify`,
-      { method: 'POST' }
+      { method: 'POST', body: '{}' }
     );
   }
 

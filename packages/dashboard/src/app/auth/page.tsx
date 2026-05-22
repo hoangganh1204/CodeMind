@@ -2,22 +2,26 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ConnectButton, useCurrentAccount, useSignPersonalMessage } from '@mysten/dapp-kit';
 import { apiClient, setStoredToken } from '@/lib/api-client';
-
-const DEMO_WALLET = '0x0000000000000000000000000000000000000000000000000000000000000001';
 
 export default function AuthPage() {
   const router = useRouter();
+  const account = useCurrentAccount();
+  const { mutateAsync: signMessage } = useSignPersonalMessage();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function handleSignIn() {
+    if (!account) return;
     setLoading(true);
     setError(null);
     try {
-      const { message } = await apiClient.getNonce(DEMO_WALLET);
-      // Prototype: backend accepts any non-empty signature
-      const { token } = await apiClient.verify(DEMO_WALLET, message);
+      const { message } = await apiClient.getNonce(account.address);
+      const { signature } = await signMessage({
+        message: new TextEncoder().encode(message),
+      });
+      const { token } = await apiClient.verify(account.address, signature);
       setStoredToken(token);
       router.push('/');
     } catch (err) {
@@ -36,17 +40,26 @@ export default function AuthPage() {
         </div>
 
         <div className="space-y-4">
-          <div className="bg-slate-900 rounded-lg px-4 py-3 text-xs font-mono text-slate-300 break-all">
-            {DEMO_WALLET}
-          </div>
-          {error && <p className="text-sm text-red-400 text-center">{error}</p>}
-          <button
-            onClick={() => void handleSignIn()}
-            disabled={loading}
-            className="w-full py-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium text-sm disabled:opacity-50"
-          >
-            {loading ? 'Signing…' : 'Sign In'}
-          </button>
+          {!account ? (
+            <div className="flex flex-col items-center gap-3">
+              <p className="text-slate-400 text-sm">Connect your Sui wallet to continue</p>
+              <ConnectButton />
+            </div>
+          ) : (
+            <>
+              <div className="bg-slate-900 rounded-lg px-4 py-3 text-xs font-mono text-slate-300 break-all">
+                {account.address}
+              </div>
+              {error && <p className="text-sm text-red-400 text-center">{error}</p>}
+              <button
+                onClick={() => void handleSignIn()}
+                disabled={loading}
+                className="w-full py-3 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-medium text-sm disabled:opacity-50"
+              >
+                {loading ? 'Signing…' : 'Sign In'}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import '@mysten/dapp-kit/dist/index.css';
 import { SuiProvider } from '@/lib/sui-provider';
 
 export const metadata: Metadata = {

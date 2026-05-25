@@ -1,45 +1,45 @@
-// T087: codemind init — interactive project setup, writes .codemind/config.json
-
 import { createInterface } from 'node:readline';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Command } from 'commander';
+import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { saveConfig, configExists, CONFIG_PATH } from '../config.js';
 import { CliApiError } from '../api.js';
 import { header, step, success, fail, info, divider, color } from '../ui.js';
 import { installGitHook } from './hook.js';
 
-/** Write (or merge) MCP server config into .claude/settings.json */
-function installClaudeSettings(cwd = process.cwd()): void {
-  const claudeDir = join(cwd, '.claude');
-  const settingsPath = join(claudeDir, 'settings.json');
-
-  // Load existing settings or start fresh
-  let settings: Record<string, unknown> = {};
-  if (existsSync(settingsPath)) {
-    try {
-      settings = JSON.parse(readFileSync(settingsPath, 'utf-8')) as Record<string, unknown>;
-    } catch {
-      // corrupt file — overwrite
-    }
-  }
-
-  // Merge in the codemind MCP server entry
-  const mcpServers = (settings['mcpServers'] ?? {}) as Record<string, unknown>;
-  mcpServers['codemind'] = { command: 'codemind', args: ['mcp'] };
-  settings['mcpServers'] = mcpServers;
-
-  mkdirSync(claudeDir, { recursive: true });
-  writeFileSync(settingsPath, JSON.stringify(settings, null, 2), 'utf-8');
-}
+// ── Helpers ──────────────────────────────────────────────────────────────────
 
 function prompt(rl: ReturnType<typeof createInterface>, question: string): Promise<string> {
   return new Promise((resolve) => rl.question(question, resolve));
 }
 
-interface Project { id: string; name: string; }
+/** Write (or merge) MCP server entry into .claude/settings.json */
+function installClaudeSettings(cwd = process.cwd()): void {
+  const claudeDir = join(cwd, '.claude');
+  const settingsPath = join(claudeDir, 'settings.json');
+  let settings: Record<string, unknown> = {};
+  if (existsSync(settingsPath)) {
+    try { settings = JSON.parse(readFileSync(settingsPath, 'utf-8')) as Record<string, unknown>; }
+    catch { /* corrupt — overwrite */ }
+  }
+  const mcpServers = (settings['mcpServers'] ?? {}) as Record<string, unknown>;
+  mcpServers['codemind'] = { command: 'codemind', args: ['mcp'] };
+  settings['mcpServers'] = mcpServers;
+  mkdirSync(claudeDir, { recursive: true });
+  writeFileSync(settingsPath, JSON.stringify(settings, null, 2), 'utf-8');
+}
 
-/** Raw fetch (no config required) — used during init before config exists */
+/** Build an Ed25519Keypair from hex, base64, or suiprivkey bech32 */
+function keypairFromKey(raw: string): Ed25519Keypair {
+  if (raw.startsWith('suiprivkey')) return Ed25519Keypair.fromSecretKey(raw);
+  const bytes = /^[0-9a-fA-F]{64}$/.test(raw)
+    ? Buffer.from(raw, 'hex')
+    : Buffer.from(raw, 'base64');
+  return Ed25519Keypair.fromSecretKey(bytes);
+}
+
+/** Raw fetch before config exists */
 async function rawFetch<T>(apiUrl: string, path: string, init: RequestInit, token?: string): Promise<T> {
   const res = await fetch(`${apiUrl}${path}`, {
     ...init,
@@ -56,24 +56,30 @@ async function rawFetch<T>(apiUrl: string, path: string, init: RequestInit, toke
   return res.json() as Promise<T>;
 }
 
-/** Auto-authenticate with demo wallet — prototype accepts any signature */
-async function autoGetJwt(apiUrl: string): Promise<string> {
-  const wallet = '0x0000000000000000000000000000000000000000000000000000000000000001';
+/** Sign a nonce with a real Sui wallet and return a JWT */
+async function getJwtWithKeypair(apiUrl: string, keypair: Ed25519Keypair): Promise<string> {
+  const wallet = keypair.getPublicKey().toSuiAddress();
   const { message } = await rawFetch<{ nonce: string; message: string }>(
     apiUrl, '/api/v1/auth/nonce', { method: 'POST', body: JSON.stringify({ wallet }) }
   );
+  const { signature } = await keypair.signPersonalMessage(Buffer.from(message, 'utf-8'));
   const { token } = await rawFetch<{ token: string }>(
-    apiUrl, '/api/v1/auth/verify', { method: 'POST', body: JSON.stringify({ wallet, signature: message }) }
+    apiUrl, '/api/v1/auth/verify', { method: 'POST', body: JSON.stringify({ wallet, signature }) }
   );
   return token;
 }
+
+// ── Command ───────────────────────────────────────────────────────────────────
+
+interface Project { id: string; name: string; }
 
 export function registerInit(program: Command): void {
   program
     .command('init')
     .description('Interactive project setup — creates .codemind/config.json')
     .option('--reset', 'Overwrite existing config')
-    .action(async (opts: { reset?: boolean }) => {
+    .option('--key <privateKey>', 'Sui private key (hex/base64/suiprivkey). Falls back to CODEMIND_WALLET_KEY or MEMWAL_DELEGATE_KEY env vars.')
+    .action(async (opts: { reset?: boolean; key?: string }) => {
       header();
 
       if (configExists() && !opts.reset) {
@@ -87,36 +93,60 @@ export function registerInit(program: Command): void {
       try {
         console.log(color.bold('  Project Setup') + '\n');
 
+        // ── Step 1: API URL ────────────────────────────────────────────────
         step(1, 3, 'API server URL');
         const apiUrl = (await prompt(
           rl, `  ${color.dim('API URL')} [http://localhost:3001]: `
         )).trim() || 'http://localhost:3001';
 
-        step(2, 3, 'Project selection');
+        // ── Step 2: Wallet key ─────────────────────────────────────────────
+        step(2, 3, 'Wallet authentication');
+
+        const rawKey =
+          opts.key ??
+          process.env['CODEMIND_WALLET_KEY'] ??
+          process.env['MEMWAL_DELEGATE_KEY'];
+
+        let keypair: Ed25519Keypair;
+        if (rawKey) {
+          try {
+            keypair = keypairFromKey(rawKey);
+          } catch {
+            fail('Invalid private key. Provide hex (64 chars), base64, or suiprivkey bech32.');
+            process.exit(1);
+          }
+          info(`Wallet: ${color.cyan(keypair.getPublicKey().toSuiAddress())}`);
+        } else {
+          console.log(`  ${color.dim('No key found in env (CODEMIND_WALLET_KEY / MEMWAL_DELEGATE_KEY).')}`);
+          const keyInput = (await prompt(
+            rl, `  ${color.dim('Private key (hex/base64/suiprivkey)')}: `
+          )).trim();
+          if (!keyInput) { fail('Wallet key is required for authentication.'); process.exit(1); }
+          try {
+            keypair = keypairFromKey(keyInput);
+          } catch {
+            fail('Invalid private key format.');
+            process.exit(1);
+          }
+          info(`Wallet: ${color.cyan(keypair.getPublicKey().toSuiAddress())}`);
+        }
+
+        let jwt: string;
+        try {
+          jwt = await getJwtWithKeypair(apiUrl, keypair!);
+          success('Authenticated');
+        } catch {
+          fail('Authentication failed. Is agent-core running on ' + apiUrl + '?');
+          process.exit(1);
+        }
+
+        // ── Step 3: Project ────────────────────────────────────────────────
+        step(3, 3, 'Project selection');
         const choice = (await prompt(
           rl, `  ${color.dim('(1) Create new project  (2) Enter existing project ID')} [1]: `
         )).trim() || '1';
 
         let projectId: string;
-        let jwt: string;
-
-        step(3, 3, 'Authentication');
-        const tokenInput = (await prompt(
-          rl, `  ${color.dim('JWT token (press Enter to auto-generate)')}: `
-        )).trim();
-
-        // Auto-get JWT if not provided
-        if (tokenInput) {
-          jwt = tokenInput;
-        } else {
-          try {
-            jwt = await autoGetJwt(apiUrl);
-            info(`JWT auto-generated ${color.dim('(demo wallet)')}`);
-          } catch {
-            fail('Could not connect to API. Is agent-core running on ' + apiUrl + '?');
-            process.exit(1);
-          }
-        }
 
         if (choice === '2') {
           projectId = (await prompt(rl, `  ${color.dim('Project ID')}: `)).trim();
@@ -144,6 +174,7 @@ export function registerInit(program: Command): void {
           info(`Project ID: ${color.cyan(projectId)}`);
         }
 
+        // ── Save & install ─────────────────────────────────────────────────
         const config = { project_id: projectId, api_url: apiUrl, jwt_token: jwt };
         saveConfig(config);
         try { installGitHook(config); success('Git post-commit hook installed.'); }

@@ -7,5 +7,5 @@ export default defineConfig({
   outDir: 'dist',
   splitting: false,
   bundle: true,
-  noExternal: ['@codemind/shared', '@codemind/mcp-server'],
+  noExternal: ['@codemind/shared', '@codemind/mcp-server', '@mysten/sui'],
 });

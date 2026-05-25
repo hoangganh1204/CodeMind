@@ -27,9 +27,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   Settings
                 </a>
               </nav>
-              <div className="px-4 py-3 border-t border-slate-700 text-xs text-slate-400">
-                <a href="/auth" className="hover:text-slate-200">Sign in / Switch wallet</a>
-              </div>
             </aside>
 
             {/* Main */}

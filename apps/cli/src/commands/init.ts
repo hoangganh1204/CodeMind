@@ -41,6 +41,60 @@ function installCursorSettings(): void {
   mergeMcpIntoFile(join(homedir(), '.cursor', 'mcp.json'));
 }
 
+const CURSOR_RULE = `---
+description: Use CodeMind MCP to retrieve project memory before reading source code
+globs:
+alwaysApply: true
+---
+
+# CodeMind Memory — Always consult before answering
+
+This project is tracked by **CodeMind**, an AI memory agent that stores architectural decisions, bug fixes, security notes, and conventions extracted from every commit.
+
+## Rules
+
+1. **Before exploring source files**, call \`project_overview\` to understand the project's key decisions.
+2. **Before answering questions** about architecture, security, or patterns, call \`search_memory\` with relevant keywords.
+3. **Never guess at the why** — memory entries contain the rationale that isn't visible in code.
+
+## Available tools
+
+- \`project_overview\` — top architectural decisions and conventions
+- \`search_memory\` — semantic search over all memory entries
+- \`list_memory\` — list all entries, optionally filtered by category
+- \`save_memory\` — save a new insight
+`;
+
+const CLAUDE_MD = `# CodeMind Memory Agent
+
+This project uses **CodeMind MCP** to store architectural decisions, bug fixes, security notes, and conventions from every commit.
+
+## Always do this first
+
+Before exploring source files or answering architecture questions, call:
+- \`mcp__codemind__project_overview\` — get top decisions and conventions
+- \`mcp__codemind__search_memory\` — search for specific topics (auth, rate-limit, pagination, etc.)
+
+Memory contains the *why* behind the code. Read it before reading files.
+`;
+
+/** Write .cursor/rules/codemind.mdc so Cursor Agent uses CodeMind first */
+function installCursorRules(cwd = process.cwd()): void {
+  const rulesDir = join(cwd, '.cursor', 'rules');
+  mkdirSync(rulesDir, { recursive: true });
+  writeFileSync(join(rulesDir, 'codemind.mdc'), CURSOR_RULE, 'utf-8');
+}
+
+/** Write .claude/CLAUDE.md so Claude Code uses CodeMind first */
+function installClaudeMd(cwd = process.cwd()): void {
+  const claudeDir = join(cwd, '.claude');
+  mkdirSync(claudeDir, { recursive: true });
+  const mdPath = join(claudeDir, 'CLAUDE.md');
+  if (!existsSync(mdPath)) {
+    writeFileSync(mdPath, CLAUDE_MD, 'utf-8');
+  }
+}
+
 /**
  * Resolve the wallet private key without requiring the user to pass it on
  * the command line. Lookup order (first match wins):
@@ -229,8 +283,12 @@ export function registerInit(program: Command): void {
         catch (e) { info('Skipped git hook: ' + (e instanceof Error ? e.message : String(e))); }
         try { installClaudeSettings(); success('Claude Code MCP config written to .claude/settings.json'); }
         catch (e) { info('Skipped Claude Code settings: ' + (e instanceof Error ? e.message : String(e))); }
+        try { installClaudeMd(); success('Claude Code rules written to .claude/CLAUDE.md'); }
+        catch (e) { info('Skipped CLAUDE.md: ' + (e instanceof Error ? e.message : String(e))); }
         try { installCursorSettings(); success('Cursor MCP config written to ~/.cursor/mcp.json'); }
         catch (e) { info('Skipped Cursor settings: ' + (e instanceof Error ? e.message : String(e))); }
+        try { installCursorRules(); success('Cursor rules written to .cursor/rules/codemind.mdc'); }
+        catch (e) { info('Skipped Cursor rules: ' + (e instanceof Error ? e.message : String(e))); }
 
         divider();
         success(`Config saved to ${CONFIG_PATH}`);

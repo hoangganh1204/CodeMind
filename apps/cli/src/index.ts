@@ -11,6 +11,7 @@ import { registerStatus } from './commands/status';
 import { registerRemember } from './commands/remember';
 import { registerAsk } from './commands/ask';
 import { registerMcp } from './commands/mcp';
+import { registerMcpInstall } from './commands/mcp-install';
 
 // Read version from package.json
 let version = '0.1.0';
@@ -53,6 +54,7 @@ registerStatus(program);
 registerRemember(program);
 registerAsk(program);
 registerMcp(program);
+registerMcpInstall(program);
 
 // Show help when no command given
 if (process.argv.length < 3) {

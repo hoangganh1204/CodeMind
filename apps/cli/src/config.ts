@@ -2,6 +2,7 @@
 
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 
 export interface CliConfig {
   project_id: string;
@@ -10,6 +11,7 @@ export interface CliConfig {
 }
 
 export const CONFIG_PATH = join(process.cwd(), '.codemind', 'config.json');
+export const GLOBAL_CONFIG_PATH = join(homedir(), '.codemind', 'config.json');
 
 export function configExists(): boolean {
   return existsSync(CONFIG_PATH);
@@ -25,6 +27,13 @@ export function loadConfig(): CliConfig {
 }
 
 export function saveConfig(config: CliConfig): void {
+  // Project-local config
   mkdirSync(join(process.cwd(), '.codemind'), { recursive: true });
   writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2) + '\n', 'utf-8');
+
+  // Global fallback — lets MCP server work even when CWD isn't the project root
+  try {
+    mkdirSync(join(homedir(), '.codemind'), { recursive: true });
+    writeFileSync(GLOBAL_CONFIG_PATH, JSON.stringify(config, null, 2) + '\n', 'utf-8');
+  } catch { /* non-fatal */ }
 }

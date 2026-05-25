@@ -19,14 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <div className="px-4 py-5 border-b border-slate-700">
                 <span className="text-lg font-bold text-indigo-400">CodeMind</span>
               </div>
-              <nav className="flex-1 px-2 py-4 space-y-1 text-sm">
-                <a href="/" className="flex items-center gap-2 px-3 py-2 rounded hover:bg-slate-700">
-                  Projects
-                </a>
-                <a href="/settings" className="flex items-center gap-2 px-3 py-2 rounded hover:bg-slate-700">
-                  Settings
-                </a>
-              </nav>
+              <SidebarNav />
             </aside>
 
             {/* Main */}
@@ -43,5 +36,5 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   );
 }
 
-// Inline client component for wallet status in header
 import { WalletStatus } from '@/components/WalletConnect';
+import { SidebarNav } from '@/components/SidebarNav';

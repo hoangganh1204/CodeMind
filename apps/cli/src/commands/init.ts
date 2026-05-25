@@ -89,12 +89,17 @@ function installCursorRules(cwd = process.cwd()): void {
 /** Register codemind MCP at user scope so Claude Code VS Code extension picks it up */
 function installClaudeUserMcp(): void {
   const result = spawnSync('claude', ['mcp', 'add', '--scope', 'user', 'codemind', 'codemind', 'mcp'], {
-    stdio: 'ignore',
+    stdio: 'pipe',
     timeout: 5000,
     shell: process.platform === 'win32', // Windows needs shell:true to resolve .cmd wrappers
   });
   if (result.error) throw result.error;
-  if (result.status !== 0) throw new Error('claude mcp add exited with code ' + result.status);
+  // Exit code 1 with "already exists" output = already registered, treat as success
+  if (result.status !== 0) {
+    const out = (result.stdout?.toString() ?? '') + (result.stderr?.toString() ?? '');
+    if (out.toLowerCase().includes('already') || out.toLowerCase().includes('exists')) return;
+    throw new Error('claude mcp add exited with code ' + result.status);
+  }
 }
 
 /** Write .claude/CLAUDE.md so Claude Code uses CodeMind first */
@@ -296,7 +301,7 @@ export function registerInit(program: Command): void {
         try { installClaudeSettings(); success('Claude Code MCP config written to .claude/settings.json'); }
         catch (e) { info('Skipped Claude Code settings: ' + (e instanceof Error ? e.message : String(e))); }
         try { installClaudeUserMcp(); success('Claude Code VS Code extension MCP registered (user scope)'); }
-        catch (e) { info('Skipped Claude Code user-scope MCP (claude CLI not found): ' + (e instanceof Error ? e.message : String(e))); }
+        catch (e) { info('Skipped Claude Code user-scope MCP (install manually: claude mcp add --scope user codemind codemind mcp): ' + (e instanceof Error ? e.message : String(e))); }
         try { installClaudeMd(); success('Claude Code rules written to .claude/CLAUDE.md'); }
         catch (e) { info('Skipped CLAUDE.md: ' + (e instanceof Error ? e.message : String(e))); }
         try { installCursorSettings(); success('Cursor MCP config written to ~/.cursor/mcp.json'); }

@@ -104,7 +104,7 @@ export function createAuthRoutes(nonceStore: NonceStore) {
         }
 
         nonceStore.delete(wallet); // consume nonce
-        const token = app.jwt.sign({ wallet }, { expiresIn: '24h' });
+        const token = app.jwt.sign({ wallet }, { expiresIn: '30d' });
         return reply.send({ token });
       }
     );

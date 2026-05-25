@@ -1,6 +1,7 @@
 import { createInterface } from 'node:readline';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { homedir } from 'node:os';
 import type { Command } from 'commander';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { saveConfig, configExists, CONFIG_PATH } from '../config.js';
@@ -14,20 +15,30 @@ function prompt(rl: ReturnType<typeof createInterface>, question: string): Promi
   return new Promise((resolve) => rl.question(question, resolve));
 }
 
-/** Write (or merge) MCP server entry into .claude/settings.json */
-function installClaudeSettings(cwd = process.cwd()): void {
-  const claudeDir = join(cwd, '.claude');
-  const settingsPath = join(claudeDir, 'settings.json');
+const MCP_ENTRY = { command: 'codemind', args: ['mcp'] };
+
+/** Merge codemind MCP entry into a JSON settings file (creates if missing) */
+function mergeMcpIntoFile(filePath: string): void {
   let settings: Record<string, unknown> = {};
-  if (existsSync(settingsPath)) {
-    try { settings = JSON.parse(readFileSync(settingsPath, 'utf-8')) as Record<string, unknown>; }
+  if (existsSync(filePath)) {
+    try { settings = JSON.parse(readFileSync(filePath, 'utf-8')) as Record<string, unknown>; }
     catch { /* corrupt — overwrite */ }
   }
   const mcpServers = (settings['mcpServers'] ?? {}) as Record<string, unknown>;
-  mcpServers['codemind'] = { command: 'codemind', args: ['mcp'] };
+  mcpServers['codemind'] = MCP_ENTRY;
   settings['mcpServers'] = mcpServers;
-  mkdirSync(claudeDir, { recursive: true });
-  writeFileSync(settingsPath, JSON.stringify(settings, null, 2), 'utf-8');
+  mkdirSync(join(filePath, '..'), { recursive: true });
+  writeFileSync(filePath, JSON.stringify(settings, null, 2), 'utf-8');
+}
+
+/** Write MCP entry into .claude/settings.json (Claude Code — project-level) */
+function installClaudeSettings(cwd = process.cwd()): void {
+  mergeMcpIntoFile(join(cwd, '.claude', 'settings.json'));
+}
+
+/** Write MCP entry into ~/.cursor/mcp.json (Cursor — global) */
+function installCursorSettings(): void {
+  mergeMcpIntoFile(join(homedir(), '.cursor', 'mcp.json'));
 }
 
 /** Build an Ed25519Keypair from hex, base64, or suiprivkey bech32 */
@@ -180,7 +191,9 @@ export function registerInit(program: Command): void {
         try { installGitHook(config); success('Git post-commit hook installed.'); }
         catch (e) { info('Skipped git hook: ' + (e instanceof Error ? e.message : String(e))); }
         try { installClaudeSettings(); success('Claude Code MCP config written to .claude/settings.json'); }
-        catch (e) { info('Skipped Claude settings: ' + (e instanceof Error ? e.message : String(e))); }
+        catch (e) { info('Skipped Claude Code settings: ' + (e instanceof Error ? e.message : String(e))); }
+        try { installCursorSettings(); success('Cursor MCP config written to ~/.cursor/mcp.json'); }
+        catch (e) { info('Skipped Cursor settings: ' + (e instanceof Error ? e.message : String(e))); }
 
         divider();
         success(`Config saved to ${CONFIG_PATH}`);

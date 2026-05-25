@@ -91,6 +91,7 @@ function installClaudeUserMcp(): void {
   const result = spawnSync('claude', ['mcp', 'add', '--scope', 'user', 'codemind', 'codemind', 'mcp'], {
     stdio: 'ignore',
     timeout: 5000,
+    shell: process.platform === 'win32', // Windows needs shell:true to resolve .cmd wrappers
   });
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error('claude mcp add exited with code ' + result.status);

@@ -41,6 +41,45 @@ function installCursorSettings(): void {
   mergeMcpIntoFile(join(homedir(), '.cursor', 'mcp.json'));
 }
 
+/**
+ * Resolve the wallet private key without requiring the user to pass it on
+ * the command line. Lookup order (first match wins):
+ *   1. --key CLI flag
+ *   2. CODEMIND_WALLET_KEY env var
+ *   3. MEMWAL_DELEGATE_KEY env var
+ *   4. .env file in cwd  (parses CODEMIND_WALLET_KEY or MEMWAL_DELEGATE_KEY)
+ *   5. ~/.codemind/wallet.key  (plain-text key file, one line)
+ *   6. Interactive prompt
+ */
+function resolveWalletKey(flagKey?: string, cwd = process.cwd()): string | undefined {
+  if (flagKey) return flagKey;
+  if (process.env['CODEMIND_WALLET_KEY']) return process.env['CODEMIND_WALLET_KEY'];
+  if (process.env['MEMWAL_DELEGATE_KEY']) return process.env['MEMWAL_DELEGATE_KEY'];
+
+  // Auto-load .env from cwd
+  const dotenvPath = join(cwd, '.env');
+  if (existsSync(dotenvPath)) {
+    try {
+      const lines = readFileSync(dotenvPath, 'utf-8').split('\n');
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (trimmed.startsWith('#') || !trimmed.includes('=')) continue;
+        const [k, ...rest] = trimmed.split('=');
+        const v = rest.join('=').trim();
+        if (k === 'CODEMIND_WALLET_KEY' || k === 'MEMWAL_DELEGATE_KEY') return v;
+      }
+    } catch { /* unreadable */ }
+  }
+
+  // Global key file: ~/.codemind/wallet.key
+  const globalKeyFile = join(homedir(), '.codemind', 'wallet.key');
+  if (existsSync(globalKeyFile)) {
+    try { return readFileSync(globalKeyFile, 'utf-8').trim(); } catch { /* unreadable */ }
+  }
+
+  return undefined;
+}
+
 /** Build an Ed25519Keypair from hex, base64, or suiprivkey bech32 */
 function keypairFromKey(raw: string): Ed25519Keypair {
   if (raw.startsWith('suiprivkey')) return Ed25519Keypair.fromSecretKey(raw);
@@ -113,33 +152,31 @@ export function registerInit(program: Command): void {
         // ── Step 2: Wallet key ─────────────────────────────────────────────
         step(2, 3, 'Wallet authentication');
 
-        const rawKey =
-          opts.key ??
-          process.env['CODEMIND_WALLET_KEY'] ??
-          process.env['MEMWAL_DELEGATE_KEY'];
-
+        let rawKey = resolveWalletKey(opts.key);
         let keypair: Ed25519Keypair;
+
         if (rawKey) {
           try {
             keypair = keypairFromKey(rawKey);
+            info(`Wallet: ${color.cyan(keypair.getPublicKey().toSuiAddress())}`);
           } catch {
-            fail('Invalid private key. Provide hex (64 chars), base64, or suiprivkey bech32.');
+            fail('Invalid private key in config. Provide hex (64 chars), base64, or suiprivkey bech32.');
             process.exit(1);
           }
-          info(`Wallet: ${color.cyan(keypair.getPublicKey().toSuiAddress())}`);
         } else {
-          console.log(`  ${color.dim('No key found in env (CODEMIND_WALLET_KEY / MEMWAL_DELEGATE_KEY).')}`);
+          console.log(`  ${color.dim('Key sources checked: --key, CODEMIND_WALLET_KEY, MEMWAL_DELEGATE_KEY, .env, ~/.codemind/wallet.key')}`);
           const keyInput = (await prompt(
             rl, `  ${color.dim('Private key (hex/base64/suiprivkey)')}: `
           )).trim();
           if (!keyInput) { fail('Wallet key is required for authentication.'); process.exit(1); }
+          rawKey = keyInput;
           try {
-            keypair = keypairFromKey(keyInput);
+            keypair = keypairFromKey(rawKey);
+            info(`Wallet: ${color.cyan(keypair.getPublicKey().toSuiAddress())}`);
           } catch {
             fail('Invalid private key format.');
             process.exit(1);
           }
-          info(`Wallet: ${color.cyan(keypair.getPublicKey().toSuiAddress())}`);
         }
 
         let jwt: string;

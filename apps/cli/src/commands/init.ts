@@ -1,11 +1,37 @@
 // T087: codemind init — interactive project setup, writes .codemind/config.json
 
 import { createInterface } from 'node:readline';
+import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Command } from 'commander';
 import { saveConfig, configExists, CONFIG_PATH } from '../config.js';
 import { CliApiError } from '../api.js';
 import { header, step, success, fail, info, divider, color } from '../ui.js';
 import { installGitHook } from './hook.js';
+
+/** Write (or merge) MCP server config into .claude/settings.json */
+function installClaudeSettings(cwd = process.cwd()): void {
+  const claudeDir = join(cwd, '.claude');
+  const settingsPath = join(claudeDir, 'settings.json');
+
+  // Load existing settings or start fresh
+  let settings: Record<string, unknown> = {};
+  if (existsSync(settingsPath)) {
+    try {
+      settings = JSON.parse(readFileSync(settingsPath, 'utf-8')) as Record<string, unknown>;
+    } catch {
+      // corrupt file — overwrite
+    }
+  }
+
+  // Merge in the codemind MCP server entry
+  const mcpServers = (settings['mcpServers'] ?? {}) as Record<string, unknown>;
+  mcpServers['codemind'] = { command: 'codemind', args: ['mcp'] };
+  settings['mcpServers'] = mcpServers;
+
+  mkdirSync(claudeDir, { recursive: true });
+  writeFileSync(settingsPath, JSON.stringify(settings, null, 2), 'utf-8');
+}
 
 function prompt(rl: ReturnType<typeof createInterface>, question: string): Promise<string> {
   return new Promise((resolve) => rl.question(question, resolve));
@@ -122,6 +148,8 @@ export function registerInit(program: Command): void {
         saveConfig(config);
         try { installGitHook(config); success('Git post-commit hook installed.'); }
         catch (e) { info('Skipped git hook: ' + (e instanceof Error ? e.message : String(e))); }
+        try { installClaudeSettings(); success('Claude Code MCP config written to .claude/settings.json'); }
+        catch (e) { info('Skipped Claude settings: ' + (e instanceof Error ? e.message : String(e))); }
 
         divider();
         success(`Config saved to ${CONFIG_PATH}`);

@@ -10,6 +10,7 @@ import { registerSearch } from './commands/search';
 import { registerStatus } from './commands/status';
 import { registerRemember } from './commands/remember';
 import { registerAsk } from './commands/ask';
+import { registerMcp } from './commands/mcp';
 
 // Read version from package.json
 let version = '0.1.0';
@@ -51,6 +52,7 @@ registerSearch(program);
 registerStatus(program);
 registerRemember(program);
 registerAsk(program);
+registerMcp(program);
 
 // Show help when no command given
 if (process.argv.length < 3) {

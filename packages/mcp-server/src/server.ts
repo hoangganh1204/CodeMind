@@ -15,12 +15,12 @@ const SERVER_INFO = { name: 'codemind-mcp', version: '0.1.0' };
  * Create and configure the McpServer with all 4 tools.
  * The caller is responsible for connecting a transport.
  */
-export function createMcpServer(client: ApiClient): McpServer {
+export function createMcpServer(client: ApiClient, defaultProjectId?: string): McpServer {
   const server = new McpServer(SERVER_INFO);
-  registerSearchMemory(server, client);
-  registerSaveMemory(server, client);
-  registerListMemory(server, client);
-  registerProjectOverview(server, client);
+  registerSearchMemory(server, client, defaultProjectId);
+  registerSaveMemory(server, client, defaultProjectId);
+  registerListMemory(server, client, defaultProjectId);
+  registerProjectOverview(server, client, defaultProjectId);
   return server;
 }
 
@@ -31,7 +31,7 @@ export function createMcpServer(client: ApiClient): McpServer {
 export async function startStdio(cwd?: string): Promise<void> {
   const config = loadStdioConfig(cwd);
   const client = new ApiClient({ baseUrl: config.api_url, token: config.jwt_token });
-  const server = createMcpServer(client);
+  const server = createMcpServer(client, config.project_id);
   const transport = new StdioServerTransport();
   await server.connect(transport);
   // Do NOT log to stdout after this point — it corrupts stdio protocol

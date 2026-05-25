@@ -3,17 +3,19 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ApiClient } from '../api-client.js';
 
 const OverviewSchema = {
-  project_id: z.string().describe('Project ID to get an overview for'),
+  project_id: z.string().optional().describe('Project ID (auto-detected from config if omitted)'),
 };
 
-export function registerProjectOverview(server: McpServer, client: ApiClient): ReturnType<McpServer["tool"]> {
+export function registerProjectOverview(server: McpServer, client: ApiClient, defaultProjectId?: string): ReturnType<McpServer["tool"]> {
   return server.tool(
     'project_overview',
     'Get the top 20 most important memory entries for a project, sorted by recency. Useful for onboarding and context switching.',
     OverviewSchema,
     async ({ project_id }) => {
+      const pid = project_id ?? defaultProjectId;
+      if (!pid) return { content: [{ type: 'text', text: 'Error: project_id is required' }], isError: true };
       try {
-        const entries = await client.getOverview(project_id);
+        const entries = await client.getOverview(pid);
         if (entries.length === 0) {
           return {
             content: [{ type: 'text', text: 'No memory entries found for this project.' }],

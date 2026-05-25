@@ -13,7 +13,7 @@ const CATEGORIES = [
 ] as const;
 
 const ListSchema = {
-  project_id: z.string().describe('Project ID to list memory entries from'),
+  project_id: z.string().optional().describe('Project ID (auto-detected from config if omitted)'),
   limit: z
     .number()
     .int()
@@ -35,14 +35,16 @@ const ListSchema = {
     .describe('Pagination offset (default 0)'),
 };
 
-export function registerListMemory(server: McpServer, client: ApiClient): ReturnType<McpServer["tool"]> {
+export function registerListMemory(server: McpServer, client: ApiClient, defaultProjectId?: string): ReturnType<McpServer["tool"]> {
   return server.tool(
     'list_memory',
     'List memory entries for a project with optional category filter and pagination.',
     ListSchema,
     async ({ project_id, limit, category, offset }) => {
+      const pid = project_id ?? defaultProjectId;
+      if (!pid) return { content: [{ type: 'text', text: 'Error: project_id is required' }], isError: true };
       try {
-        const entries = await client.listMemory(project_id, { limit, category, offset });
+        const entries = await client.listMemory(pid, { limit, category, offset });
         if (entries.length === 0) {
           return { content: [{ type: 'text', text: 'No memory entries found.' }] };
         }

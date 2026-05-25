@@ -13,7 +13,7 @@ const CATEGORIES = [
 ] as const;
 
 const SaveSchema = {
-  project_id: z.string().describe('Project ID to save the memory entry into'),
+  project_id: z.string().optional().describe('Project ID (auto-detected from config if omitted)'),
   title: z.string().max(80).describe('Concise title (max 80 chars)'),
   summary: z.string().max(280).describe('Key insight in plain language (max 280 chars)'),
   category: z
@@ -35,14 +35,16 @@ const SaveSchema = {
     .describe('Confidence score 0.0-1.0 (default 1.0 for manual entries)'),
 };
 
-export function registerSaveMemory(server: McpServer, client: ApiClient): ReturnType<McpServer["tool"]> {
+export function registerSaveMemory(server: McpServer, client: ApiClient, defaultProjectId?: string): ReturnType<McpServer["tool"]> {
   return server.tool(
     'save_memory',
     'Save a new knowledge entry to project memory. Use for architectural decisions, conventions, domain knowledge, etc.',
     SaveSchema,
     async ({ project_id, ...entryFields }) => {
+      const pid = project_id ?? defaultProjectId;
+      if (!pid) return { content: [{ type: 'text', text: 'Error: project_id is required' }], isError: true };
       try {
-        const saved = await client.saveMemory(project_id, {
+        const saved = await client.saveMemory(pid, {
           ...entryFields,
           source: 'manual',
         });

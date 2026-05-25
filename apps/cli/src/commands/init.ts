@@ -1,5 +1,6 @@
 import { createInterface } from 'node:readline';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
 import type { Command } from 'commander';
@@ -83,6 +84,16 @@ function installCursorRules(cwd = process.cwd()): void {
   const rulesDir = join(cwd, '.cursor', 'rules');
   mkdirSync(rulesDir, { recursive: true });
   writeFileSync(join(rulesDir, 'codemind.mdc'), CURSOR_RULE, 'utf-8');
+}
+
+/** Register codemind MCP at user scope so Claude Code VS Code extension picks it up */
+function installClaudeUserMcp(): void {
+  const result = spawnSync('claude', ['mcp', 'add', '--scope', 'user', 'codemind', 'codemind', 'mcp'], {
+    stdio: 'ignore',
+    timeout: 5000,
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error('claude mcp add exited with code ' + result.status);
 }
 
 /** Write .claude/CLAUDE.md so Claude Code uses CodeMind first */
@@ -283,6 +294,8 @@ export function registerInit(program: Command): void {
         catch (e) { info('Skipped git hook: ' + (e instanceof Error ? e.message : String(e))); }
         try { installClaudeSettings(); success('Claude Code MCP config written to .claude/settings.json'); }
         catch (e) { info('Skipped Claude Code settings: ' + (e instanceof Error ? e.message : String(e))); }
+        try { installClaudeUserMcp(); success('Claude Code VS Code extension MCP registered (user scope)'); }
+        catch (e) { info('Skipped Claude Code user-scope MCP (claude CLI not found): ' + (e instanceof Error ? e.message : String(e))); }
         try { installClaudeMd(); success('Claude Code rules written to .claude/CLAUDE.md'); }
         catch (e) { info('Skipped CLAUDE.md: ' + (e instanceof Error ? e.message : String(e))); }
         try { installCursorSettings(); success('Cursor MCP config written to ~/.cursor/mcp.json'); }

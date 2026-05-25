@@ -112,6 +112,12 @@ export class ApiClient {
         type: 'UNKNOWN_ERROR',
         title: `HTTP ${res.status}`,
       })) as ApiError;
+      // JWT expired or invalid — clear token and redirect to login
+      if ((res.status === 401 || res.status === 403) && typeof window !== 'undefined' && !path.includes('/auth/')) {
+        clearStoredToken();
+        window.location.href = '/auth';
+        return undefined as unknown as T;
+      }
       throw new ApiClientError(err, res.status);
     }
 

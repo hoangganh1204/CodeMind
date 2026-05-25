@@ -9,8 +9,9 @@ import { MemoryCard } from '@/components/MemoryCard';
 import { MemoryDetail } from '@/components/MemoryDetail';
 import { SearchBar } from '@/components/SearchBar';
 import { CategoryBadge } from '@/components/CategoryBadge';
+import { MEMORY_CATEGORIES } from '@codemind/shared';
 
-const CATEGORIES = ['architecture', 'bug_fix', 'refactor', 'api_contract', 'data_model', 'deployment', 'security'];
+const CATEGORIES = [...MEMORY_CATEGORIES];
 
 export default function ProjectPage() {
   const { id } = useParams<{ id: string }>();
@@ -20,11 +21,12 @@ export default function ProjectPage() {
   const [selected, setSelected] = useState<MemoryEntry | null>(null);
   const [category, setCategory] = useState('');
   const [loading, setLoading] = useState(true);
-  const [searching, setSearching] = useState(false);
+  const [filtering, setFiltering] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadEntries = useCallback(async (cat?: string) => {
-    setLoading(true);
+  const loadEntries = useCallback(async (cat?: string, isFilter = false) => {
+    if (isFilter) setFiltering(true);
+    else setLoading(true);
     setError(null);
     try {
       const [data, stale] = await Promise.all([
@@ -37,6 +39,7 @@ export default function ProjectPage() {
       setError(err instanceof Error ? err.message : 'Failed to load memory');
     } finally {
       setLoading(false);
+      setFiltering(false);
     }
   }, [id]);
 
@@ -46,7 +49,7 @@ export default function ProjectPage() {
   }, [id, loadEntries]);
 
   async function handleSearch(query: string) {
-    setSearching(true);
+    setFiltering(true);
     setError(null);
     try {
       const data = await apiClient.searchMemory(id, query, 20);
@@ -54,14 +57,14 @@ export default function ProjectPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Search failed');
     } finally {
-      setSearching(false);
+      setFiltering(false);
     }
   }
 
   function handleCategoryFilter(cat: string) {
     const next = cat === category ? '' : cat;
     setCategory(next);
-    void loadEntries(next || undefined);
+    void loadEntries(next || undefined, true);
   }
 
   function handleVerified(updated: MemoryEntry) {
@@ -90,27 +93,32 @@ export default function ProjectPage() {
         <SearchBar onSearch={(q) => void handleSearch(q)} placeholder="Search memory entries…" />
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-5">
+      <div className="flex flex-wrap gap-2 mb-5 items-center">
         {CATEGORIES.map((cat) => (
           <button
             key={cat}
             onClick={() => handleCategoryFilter(cat)}
-            className={`text-xs px-3 py-1 rounded-full border transition-colors ${
+            disabled={filtering}
+            className={`text-xs px-3 py-1 rounded-full border transition-colors disabled:opacity-60 ${
               category === cat
                 ? 'bg-indigo-600 border-indigo-500 text-white'
                 : 'bg-slate-800 border-slate-600 text-slate-300 hover:border-indigo-500'
             }`}
           >
-            {cat.replace('_', ' ')}
+            {cat.replaceAll('_', ' ')}
           </button>
         ))}
         {category && (
           <button
             onClick={() => handleCategoryFilter('')}
-            className="text-xs px-3 py-1 rounded-full border border-slate-600 text-slate-400 hover:text-slate-200"
+            disabled={filtering}
+            className="text-xs px-3 py-1 rounded-full border border-slate-600 text-slate-400 hover:text-slate-200 disabled:opacity-60"
           >
             Clear filter
           </button>
+        )}
+        {filtering && (
+          <span className="text-xs text-slate-500 ml-1 animate-pulse">Filtering…</span>
         )}
       </div>
 
@@ -120,16 +128,12 @@ export default function ProjectPage() {
         </div>
       )}
 
-      {loading || searching ? (
-        <div className="text-center py-12 text-slate-400 text-sm">
-          {searching ? 'Searching…' : 'Loading…'}
-        </div>
+      {loading ? (
+        <div className="text-center py-12 text-slate-400 text-sm">Loading…</div>
       ) : entries.length === 0 ? (
-        <div className="text-center py-12 text-slate-400 text-sm">
-          No memory entries found.
-        </div>
+        <div className="text-center py-12 text-slate-400 text-sm">No memory entries found.</div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className={`grid gap-3 sm:grid-cols-2 lg:grid-cols-3 transition-opacity duration-200 ${filtering ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
           {entries.map((entry) => (
             <MemoryCard key={entry.id} entry={entry} onClick={() => setSelected(entry)} />
           ))}

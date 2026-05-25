@@ -47,13 +47,13 @@ When isSignificant=false, set category="convention" and confidence<=0.3.`;
 
 const EXTRACT_SYSTEM = `You are a codebase knowledge extractor. Extract structured information from a Git commit.
 
-Return ONLY a JSON object (no markdown, no extra text) with this exact shape:
+Return ONLY a JSON object (no markdown wrapper, no extra text) with this exact shape:
 {"title":"...","summary":"...","details":"...","relatedFiles":[...],"tags":[...]}
 
 Constraints:
 - title: <=80 chars, concise and specific
-- summary: <=280 chars, the key insight in plain language
-- details: <=5000 chars, full explanation with context and rationale
+- summary: <=280 chars, the key insight in one plain sentence
+- details: <=5000 chars, written in markdown with bullet points and **bold keywords**. Structure: 2-4 bullets covering (1) what changed and why, (2) the key technical decision or root cause, (3) impact or trade-off. Each bullet is one focused sentence. Bold the most important nouns/concepts.
 - relatedFiles: file paths from the diff most relevant to the knowledge
 - tags: 3-7 lowercase kebab-case tags`;
 

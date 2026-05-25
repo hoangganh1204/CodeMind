@@ -14,7 +14,9 @@ export function SidebarNav() {
   return (
     <nav className="flex-1 px-2 py-4 space-y-1 text-sm">
       {links.map(({ href, label }) => {
-        const active = href === '/' ? pathname === '/' : pathname.startsWith(href);
+        const active = href === '/'
+          ? pathname === '/' || pathname.startsWith('/projects')
+          : pathname.startsWith(href);
         return (
           <Link
             key={href}

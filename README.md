@@ -2,31 +2,41 @@
 
 Autonomous Memory Agent for Codebases — captures, stores, and queries institutional knowledge from commits, PRs, and manual notes. Backed by [Walrus](https://walrus.xyz) decentralized storage via [MemWal](https://memwal.ai).
 
-## Architecture
+AI agents like Cursor and Claude Code forget everything between sessions. CodeMind gives them persistent memory: every commit is analyzed, key decisions are extracted, and agents can query this knowledge via MCP before touching your code.
+
+## How It Works
 
 ```
 ┌──────────────┐    commit/PR     ┌─────────────────┐    AI classify    ┌──────────────┐
-│  Git Hook /  │ ──────────────▶ │   agent-core     │ ────────────────▶ │  DeepSeek    │
-│  GitHub WH   │                 │  (Fastify :3001) │                   │  API         │
+│  Git Hook /  │ ──────────────▶ │   agent-core     │ ────────────────▶ │  Claude API  │
+│  GitHub WH   │                 │  (Fastify :3001) │                   │              │
 └──────────────┘                 └─────────────────┘                   └──────────────┘
                                          │                                      │
                                     save entry                            extract knowledge
                                          ▼                                      ▼
 ┌──────────────┐    search/save   ┌─────────────────┐              ┌──────────────────┐
-│  CLI /       │ ◀─────────────▶ │  SQLite cache    │              │  Walrus / MemWal │
-│  MCP Server  │                 │  + MemWal store  │◀─────────────│  (decentralized) │
+│  Cursor /    │ ◀─────────────▶ │  SQLite cache    │              │  Walrus / MemWal │
+│  Claude Code │                 │  + MemWal store  │◀─────────────│  (decentralized) │
 │  Dashboard   │                 └─────────────────┘              └──────────────────┘
 └──────────────┘
+         ▲
+         │  MCP tools: search_memory · project_overview · save_memory · list_memory
 ```
+
+**Flow:** `git commit` → git hook → agent-core extracts knowledge with Claude AI → saved to SQLite + Walrus → AI agents query via MCP.
+
+---
 
 ## Prerequisites
 
 - Node.js >= 20
 - pnpm >= 9
-- DeepSeek API key
-- MemWal account (see Setup)
+- Claude API key (for AI extraction)
+- MemWal account (for decentralized storage — see Setup)
 
-## Quick Start
+---
+
+## Server Setup
 
 ### 1. Clone & Install
 
@@ -44,15 +54,17 @@ cp .env.example .env
 ```
 
 Required variables:
+
 | Variable | Description |
 |---|---|
-| `DEEPSEEK_API_KEY` | DeepSeek API key (sk-...) |
+| `ANTHROPIC_API_KEY` | Claude API key |
 | `GITHUB_WEBHOOK_SECRET` | Random secret for webhook HMAC |
 | `JWT_SECRET` | Random string >= 32 chars |
 | `MEMWAL_DELEGATE_KEY` | MemWal delegate private key |
 | `MEMWAL_ACCOUNT_ID` | MemWal account ID (0x...) |
 
 Optional:
+
 | Variable | Default | Description |
 |---|---|---|
 | `GITHUB_TOKEN` | — | GitHub PAT for fetching commit diffs |
@@ -65,57 +77,118 @@ To create a MemWal account:
 SUI_PRIVATE_KEY=suiprivkey1... node scripts/setup-memwal.mjs
 ```
 
-### 3. Build
+### 3. Build & Start
 
 ```bash
 pnpm build
-```
 
-### 4. Start Backend API
-
-```bash
+# Start API server
 env $(cat .env | grep -v '^#' | xargs) node packages/agent-core/dist/main.js
-# Server listening at http://localhost:3001
-# agent-loop: started
+# → http://localhost:3001
+
+# Start Dashboard (optional)
+cd packages/dashboard && pnpm dev
+# → http://localhost:3000
 ```
 
-### 5. Start Dashboard (optional)
+---
+
+## Using CodeMind in Your Project
+
+### Step 1 — Install the CLI
 
 ```bash
-cd packages/dashboard
-pnpm dev
-# Dashboard at http://localhost:3000
+npm install -g codemind
 ```
 
-## CLI Usage
-
-### Setup in a repo
+### Step 2 — Initialize in your repo
 
 ```bash
-# Inside the git repo you want to monitor
-node /path/to/CodeMind/apps/cli/dist/index.js init
+cd /path/to/your-project
+codemind init
 ```
 
-Prompts for:
-- API URL (default: `http://localhost:3001`)
-- Create new project or use existing project ID
-- JWT token (optional for local use)
+`init` will interactively ask for your API URL and wallet key, then automatically:
 
-Automatically installs a `post-commit` git hook that sends every commit to CodeMind.
+- Create `.codemind/config.json` with project credentials
+- Install a `post-commit` git hook — every commit is analyzed
+- Write `.claude/settings.json` — Claude Code CLI integration
+- Register MCP in `~/.claude.json` — Claude Code VS Code extension
+- Write `~/.cursor/mcp.json` — Cursor integration
+- Write `.cursor/rules/codemind.mdc` — Cursor agent always reads memory first
+- Write `.claude/CLAUDE.md` — Claude Code reads memory first
 
-### Commands
+### Step 3 — Start committing
+
+From this point, every `git commit` automatically sends the diff to CodeMind:
+
+```
+$ git commit -m "fix: cap SQLite pool at 7 to avoid OOM on 512MB VPS"
+[main abc1234] fix: cap SQLite pool at 7 to avoid OOM on 512MB VPS
+[codemind] commit captured
+```
+
+CodeMind analyzes the commit with AI and extracts what matters (decisions, bugs fixed, trade-offs). Trivial commits (formatting, typos) are skipped automatically.
+
+---
+
+## AI Agent Integration
+
+### Cursor
+
+After `codemind init`, Cursor Agent automatically reads CodeMind memory before answering questions.
+
+**Switch to Agent mode** (not Ask mode) — MCP tools only work in Agent mode.
+
+To verify it's working: open Cursor Settings → Tools & MCPs — you should see `codemind` with a green dot and 4 tools.
+
+### Claude Code (VS Code Extension)
+
+After `codemind init`, the extension is registered globally via `~/.claude.json`.
+
+Open the MCP servers panel in Claude Code and confirm `codemind` shows **Connected**.
+
+### Claude Code (CLI / Terminal)
 
 ```bash
-# Check project status and memory stats
+cd /path/to/your-project
+claude
+```
+
+The CLI reads `.claude/settings.json` from the project root automatically.
+
+### Verifying MCP Works
+
+Ask your AI agent a question that only exists in CodeMind memory (not in source code). If the agent calls `project_overview` or `search_memory` before answering, and returns the correct answer — it's reading from CodeMind.
+
+Example agent behavior when working correctly:
+
+```
+User: "Why is the connection pool capped at 7?"
+
+Agent: [calls project_overview] → [calls search_memory "connection pool limit"]
+→ "The pool is capped at 7 concurrent connections to avoid WAL checkpoint
+   contention and OOM kills on the 512MB staging VPS."
+```
+
+---
+
+## CLI Reference
+
+```bash
+# Initialize project and install all integrations
+codemind init
+
+# Check connection and memory stats
 codemind status
 
 # Save a knowledge note manually
 codemind remember "Use snake_case for all DB columns — legacy migration constraint"
-codemind remember "lr_bps must be multiplied by 1e4 to avoid float precision loss" -c domain_knowledge
+codemind remember "lr_bps must be multiplied by 1e4 to avoid float precision loss" --category domain_knowledge
 
 # Search memory
 codemind ask "why snake_case?"
-codemind ask "pricing precision"
+codemind ask "auth middleware"
 
 # Save with full options
 codemind save \
@@ -125,21 +198,41 @@ codemind save \
   --files "src/middleware/auth.ts" \
   --tags "auth,middleware,order"
 
-# Full-text + tag search
-codemind search "auth middleware"
+# Re-register MCP without full init
+codemind mcp-install
+codemind mcp-install --cursor-only
+codemind mcp-install --claude-only
 ```
 
 Available categories: `architectural_decision` · `convention` · `domain_knowledge` · `bug_fix` · `tech_debt` · `security_note` · `performance_note`
 
-### Git Hook (auto-installed by `codemind init`)
+---
 
-After `init`, every `git commit` automatically sends the commit to CodeMind:
+## Dashboard
 
-```
-[codemind] commit captured
-```
+Open `http://localhost:3000` to browse memory entries, filter by category, and inspect full details including Walrus storage proofs.
 
-The agent classifies the commit with AI — if it's significant, knowledge is extracted and saved to memory.
+Each memory entry shows:
+- **TL;DR** — one-line summary
+- **Details** — full markdown explanation with context and trade-offs
+- **Walrus blob ID** — decentralized storage proof, viewable on [Walrus Scan](https://walruscan.com/testnet/blob/)
+
+---
+
+## MCP Tools
+
+When connected via MCP, AI agents have access to 4 tools:
+
+| Tool | Description |
+|---|---|
+| `project_overview` | Top 20 most important entries, grouped by category. Call this first when starting a new session. |
+| `search_memory` | Semantic search over all entries. Use for specific questions about auth, patterns, bugs, etc. |
+| `list_memory` | List entries with optional category filter and pagination. |
+| `save_memory` | Save a new knowledge entry from the agent. |
+
+All tools auto-detect `project_id` from the config file — no manual configuration needed.
+
+---
 
 ## API Reference
 
@@ -148,89 +241,46 @@ Base URL: `http://localhost:3001`
 ### Auth
 
 ```bash
-# 1. Get nonce
-POST /api/v1/auth/nonce
-{"wallet": "0x..."}
-
-# 2. Verify signature → JWT
-POST /api/v1/auth/verify
-{"wallet": "0x...", "signature": "..."}
+POST /api/v1/auth/nonce   {"wallet": "0x..."}
+POST /api/v1/auth/verify  {"wallet": "0x...", "signature": "..."}
 ```
 
 ### Projects
 
 ```bash
-POST   /api/v1/projects              # Create project
-GET    /api/v1/projects              # List projects
-GET    /api/v1/projects/:id          # Get project
-PATCH  /api/v1/projects/:id          # Update project
-DELETE /api/v1/projects/:id          # Soft-delete
+POST   /api/v1/projects
+GET    /api/v1/projects
+GET    /api/v1/projects/:id
+PATCH  /api/v1/projects/:id
+DELETE /api/v1/projects/:id
 
-POST   /api/v1/projects/:id/members  # Add member
-PATCH  /api/v1/projects/:id/members/:wallet  # Change role
-DELETE /api/v1/projects/:id/members/:wallet  # Remove member
+POST   /api/v1/projects/:id/members
+PATCH  /api/v1/projects/:id/members/:wallet
+DELETE /api/v1/projects/:id/members/:wallet
 
-GET    /api/v1/projects/:id/config   # Get agent config
-PATCH  /api/v1/projects/:id/config   # Update (confidence_threshold, observation_status)
-GET    /api/v1/projects/:id/audit    # Audit log
+GET    /api/v1/projects/:id/config
+PATCH  /api/v1/projects/:id/config
+GET    /api/v1/projects/:id/audit
 ```
 
 ### Memory
 
 ```bash
-POST /api/v1/projects/:id/memory           # Save entry
-GET  /api/v1/projects/:id/memory           # List entries (?status=active&category=convention)
-GET  /api/v1/projects/:id/memory/:entryId  # Get entry
-PATCH /api/v1/projects/:id/memory/:entryId # Update status
-POST /api/v1/projects/:id/memory/search    # Semantic search {"query":"...","limit":5}
+POST /api/v1/projects/:id/memory
+GET  /api/v1/projects/:id/memory           # ?status=active&category=convention
+GET  /api/v1/projects/:id/memory/:entryId
+PATCH /api/v1/projects/:id/memory/:entryId
+POST /api/v1/projects/:id/memory/search    {"query":"...","limit":5}
 ```
 
 ### Webhooks
 
 ```bash
-# GitHub webhook (requires X-Hub-Signature-256 HMAC)
-POST /api/v1/webhooks/github/:projectId
-
-# Local git hook (no HMAC, for local development)
-POST /api/v1/webhooks/local/:projectId
+POST /api/v1/webhooks/github/:projectId   # GitHub (requires X-Hub-Signature-256)
+POST /api/v1/webhooks/local/:projectId    # Local git hook
 ```
 
-## MCP Server (Claude Code Integration)
-
-Connect CodeMind memory to Claude Code:
-
-```bash
-# Start MCP server (stdio transport)
-node packages/mcp-server/dist/main.js
-```
-
-Add to Claude Desktop config (`~/.config/claude/claude_desktop_config.json`):
-```json
-{
-  "mcpServers": {
-    "codemind": {
-      "command": "node",
-      "args": ["/path/to/CodeMind/packages/mcp-server/dist/main.js"],
-      "cwd": "/path/to/your-project"
-    }
-  }
-}
-```
-
-Requires `.codemind/config.json` in the project directory (created by `codemind init`).
-
-MCP tools available to Claude:
-- `search_memory` — semantic search
-- `save_memory` — save a knowledge entry
-- `list_memory` — list recent entries
-- `project_overview` — summary of project knowledge
-
-## Health Check
-
-```bash
-curl http://localhost:3001/health
-# {"status":"ok","ts":1234567890}
-```
+---
 
 ## Project Structure
 
@@ -239,14 +289,23 @@ CodeMind/
 ├── packages/
 │   ├── agent-core/      # Fastify API + AI pipeline + background jobs
 │   ├── dashboard/       # Next.js web UI
-│   ├── mcp-server/      # MCP stdio server for Claude Code
+│   ├── mcp-server/      # MCP stdio server (Cursor + Claude Code)
 │   ├── memory-sdk/      # Walrus/MemWal storage adapter
 │   ├── pr-review-agent/ # AI PR review worker
 │   └── shared/          # Types, env schema, logger
 ├── apps/
-│   └── cli/             # codemind CLI
+│   └── cli/             # codemind CLI (npm install -g codemind)
 ├── scripts/
 │   └── setup-memwal.mjs # One-time MemWal account setup
 └── data/
     └── codemind.db      # SQLite local cache
+```
+
+---
+
+## Health Check
+
+```bash
+curl http://localhost:3001/health
+# {"status":"ok","ts":1234567890}
 ```

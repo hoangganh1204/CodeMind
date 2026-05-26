@@ -12,6 +12,7 @@ import { CategoryBadge } from '@/components/CategoryBadge';
 import { MEMORY_CATEGORIES } from '@codemind/shared';
 
 const CATEGORIES = [...MEMORY_CATEGORIES];
+const PAGE_SIZE = 9;
 
 export default function ProjectPage() {
   const { id } = useParams<{ id: string }>();
@@ -20,21 +21,25 @@ export default function ProjectPage() {
   const [staleEntries, setStaleEntries] = useState<MemoryEntry[]>([]);
   const [selected, setSelected] = useState<MemoryEntry | null>(null);
   const [category, setCategory] = useState('');
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
+  const [isSearchMode, setIsSearchMode] = useState(false);
   const [loading, setLoading] = useState(true);
   const [filtering, setFiltering] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadEntries = useCallback(async (cat?: string, isFilter = false) => {
+  const loadEntries = useCallback(async (cat?: string, pageNum = 0, isFilter = false) => {
     if (isFilter) setFiltering(true);
     else setLoading(true);
     setError(null);
     try {
-      const [data, stale] = await Promise.all([
-        apiClient.listMemory(id, { category: cat, limit: 50 }),
-        apiClient.listMemory(id, { status: 'needs_review', limit: 20 }),
+      const [raw, stale] = await Promise.all([
+        apiClient.listMemory(id, { category: cat, limit: PAGE_SIZE + 1, offset: pageNum * PAGE_SIZE }),
+        pageNum === 0 ? apiClient.listMemory(id, { status: 'needs_review', limit: 20 }) : Promise.resolve(null),
       ]);
-      setEntries(data);
-      setStaleEntries(stale);
+      setHasMore(raw.length > PAGE_SIZE);
+      setEntries(raw.slice(0, PAGE_SIZE));
+      if (stale !== null) setStaleEntries(stale);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load memory');
     } finally {
@@ -49,11 +54,20 @@ export default function ProjectPage() {
   }, [id, loadEntries]);
 
   async function handleSearch(query: string) {
+    if (!query.trim()) {
+      setIsSearchMode(false);
+      setPage(0);
+      void loadEntries(category || undefined, 0);
+      return;
+    }
+    setIsSearchMode(true);
     setFiltering(true);
     setError(null);
     try {
-      const data = await apiClient.searchMemory(id, query, 20);
+      const data = await apiClient.searchMemory(id, query, 50);
       setEntries(data);
+      setHasMore(false);
+      setPage(0);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Search failed');
     } finally {
@@ -64,7 +78,15 @@ export default function ProjectPage() {
   function handleCategoryFilter(cat: string) {
     const next = cat === category ? '' : cat;
     setCategory(next);
-    void loadEntries(next || undefined, true);
+    setPage(0);
+    setIsSearchMode(false);
+    void loadEntries(next || undefined, 0, true);
+  }
+
+  function handlePageChange(next: number) {
+    setPage(next);
+    void loadEntries(category || undefined, next, true);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   function handleVerified(updated: MemoryEntry) {
@@ -133,11 +155,56 @@ export default function ProjectPage() {
       ) : entries.length === 0 ? (
         <div className="text-center py-12 text-slate-400 text-sm">No memory entries found.</div>
       ) : (
-        <div className={`grid gap-3 sm:grid-cols-2 lg:grid-cols-3 transition-opacity duration-200 ${filtering ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
-          {entries.map((entry) => (
-            <MemoryCard key={entry.id} entry={entry} onClick={() => setSelected(entry)} />
-          ))}
-        </div>
+        <>
+          <div className={`grid gap-3 sm:grid-cols-2 lg:grid-cols-3 transition-opacity duration-200 ${filtering ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
+            {entries.map((entry) => (
+              <MemoryCard key={entry.id} entry={entry} onClick={() => setSelected(entry)} />
+            ))}
+          </div>
+
+          {/* Pagination */}
+          {!isSearchMode && (page > 0 || hasMore) && (
+            <div className="flex items-center justify-center gap-3 mt-8">
+              {page > 0 && (
+                <button
+                  onClick={() => handlePageChange(page - 1)}
+                  disabled={filtering}
+                  className="px-3 py-1.5 text-sm rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:border-indigo-500 hover:text-white disabled:opacity-40 transition-colors"
+                >
+                  ← Prev
+                </button>
+              )}
+
+              <div className="flex items-center gap-1">
+                {Array.from({ length: page + (hasMore ? 2 : 1) }, (_, i) => i).map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => p !== page && handlePageChange(p)}
+                    disabled={filtering}
+                    className={`w-8 h-8 text-sm rounded-lg transition-colors disabled:cursor-default ${
+                      p === page
+                        ? 'bg-indigo-600 text-white font-semibold'
+                        : 'bg-slate-800 border border-slate-700 text-slate-400 hover:border-indigo-500 hover:text-white'
+                    }`}
+                  >
+                    {p + 1}
+                  </button>
+                ))}
+                {hasMore && <span className="text-slate-600 text-sm px-1">…</span>}
+              </div>
+
+              {hasMore && (
+                <button
+                  onClick={() => handlePageChange(page + 1)}
+                  disabled={filtering}
+                  className="px-3 py-1.5 text-sm rounded-lg bg-slate-800 border border-slate-700 text-slate-300 hover:border-indigo-500 hover:text-white disabled:opacity-40 transition-colors"
+                >
+                  Next →
+                </button>
+              )}
+            </div>
+          )}
+        </>
       )}
 
       {/* ── Stale Memory section (T085) ─────────────────────────────────────── */}

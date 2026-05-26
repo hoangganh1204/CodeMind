@@ -28,15 +28,19 @@ export default function ProjectPage() {
   const [filtering, setFiltering] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadEntries = useCallback(async (cat?: string, pageNum = 0, isFilter = false) => {
-    if (isFilter) setFiltering(true);
-    else setLoading(true);
+  // mode='init' → full loading screen | 'filter' → grid fade | 'page' → silent swap
+  const loadEntries = useCallback(async (cat?: string, pageNum = 0, mode: 'init' | 'filter' | 'page' = 'init') => {
+    if (mode === 'init') setLoading(true);
+    else if (mode === 'filter') setFiltering(true);
+    // 'page' mode: no visual effect on current grid — entries swap silently when ready
     setError(null);
     try {
       const [raw, stale] = await Promise.all([
         apiClient.listMemory(id, { category: cat, limit: PAGE_SIZE + 1, offset: pageNum * PAGE_SIZE }),
         pageNum === 0 ? apiClient.listMemory(id, { status: 'needs_review', limit: 20 }) : Promise.resolve(null),
       ]);
+      // Update page + entries in the same render → no inconsistency between pagination UI and grid
+      setPage(pageNum);
       setHasMore(raw.length > PAGE_SIZE);
       setEntries(raw.slice(0, PAGE_SIZE));
       if (stale !== null) setStaleEntries(stale);
@@ -56,8 +60,7 @@ export default function ProjectPage() {
   async function handleSearch(query: string) {
     if (!query.trim()) {
       setIsSearchMode(false);
-      setPage(0);
-      void loadEntries(category || undefined, 0);
+      void loadEntries(category || undefined, 0, 'filter');
       return;
     }
     setIsSearchMode(true);
@@ -65,9 +68,10 @@ export default function ProjectPage() {
     setError(null);
     try {
       const data = await apiClient.searchMemory(id, query, 50);
-      setEntries(data);
-      setHasMore(false);
+      // Batch all updates together → one render
       setPage(0);
+      setHasMore(false);
+      setEntries(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Search failed');
     } finally {
@@ -78,14 +82,12 @@ export default function ProjectPage() {
   function handleCategoryFilter(cat: string) {
     const next = cat === category ? '' : cat;
     setCategory(next);
-    setPage(0);
     setIsSearchMode(false);
-    void loadEntries(next || undefined, 0, true);
+    void loadEntries(next || undefined, 0, 'filter');
   }
 
   function handlePageChange(next: number) {
-    setPage(next);
-    void loadEntries(category || undefined, next, true);
+    void loadEntries(category || undefined, next, 'page');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 

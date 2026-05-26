@@ -101,6 +101,7 @@ export default function SettingsPage() {
     try {
       await apiClient.deleteProject(id);
       router.push('/');
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete');
       setSaving(false);
